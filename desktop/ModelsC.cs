@@ -153,6 +153,7 @@ namespace DittoDesktop
             const int coat = 0x58618d, gold = 0xffd454;
             double flick = Math.Pow(Math.Max(0, Math.Cos(Time * 2.77 + s * .9)), 22) * (1 - Curl);
             double bend = Flop * 1.26 + Run * 1.32 + Turn * s * 1.22 + Curl * 3 + flick * 1.64;
+            bend+=s*twitch*1.55-2.45*alert-prepare*s*pawSide*1.38-.97*Run*Math.Sin(Beat-.88);
             double x1 = s * 5.8, y1 = y + 5.3, z1 = z - 1.11;
             double x2 = s * (9.65 + bend * .34), y2 = y + 11.25 - bend * .38;
             double z2 = z1 - 1.64 - Run * 2.4 - Spring * .68;
@@ -170,27 +171,32 @@ namespace DittoDesktop
             const int coat = 0x58618d, gold = 0xffd454;
             double cat = Walk * Math.Sin(Beat - .22);
             double roll = .51 * cat;
-            double headY = 19.76 + .28 * Math.Sin(Time * 2.31) - .52 * Walk * Math.Cos(Beat * 2) - 1.96 * Curl;
+            double headY = 19.76 + .28 * Math.Sin(Time * 2.31) - .52 * Walk * Math.Cos(Beat * 2) - 6.9 * tuckHead;
             double stretchBack = SpineExtension();
             double gather = Math.Max(0, -stretchBack);
             double back = stand * (3.76 + .38 * Run) + 1.36 * stretchBack;
             double chest = stand * (3.04 + .32 * Run) + 1.06 * stretchBack;
-            double headZ = 3.34 + Run * 1.54 + Curl * 2.3 + chest;
+            double headZ = 3.34 + Run * 1.54 + tuckHead * 4.5 + chest;
             Ball(coat, roll, 8.63 + 1.32 * gather - .32 * stretchBack, -2.9 - .38 * back, 7.84, 7.61 - 1.38 * stand, 9.47 + back, 1.83);
-            Limb(coat, roll, 8.8, 1 + chest, 6.34, 0, 15.75, headZ - 1.3, 5.99, 1.65);
+            Limb(coat, roll, 8.8, 1 + chest, 6.34, 0, 15.75-6*tuckHead, headZ - 1.3, 5.99, 1.65);
 
             // The large plume curves independently from its root as the hips turn.
-            double wag = 1.39 * Math.Sin(Time * 2.76) + 1.66 * cat - Turn * 2.15;
-            double swish = 2.39 * Math.Sin(Time * 2.76 - .87) + .9 * Flop;
+            double wag = (1-Curl)*1.39 * Math.Sin(Time * 2.76) + 1.66 * cat - Turn * 2.15;
+            double swish = (1-Curl)*2.39 * Math.Sin(Time * 2.76 - .87) + .9 * Flop;
             double tx = 10.17 + wag * .32 - Run * 3;
             double tail = SpineExtension(.66);
             double ty = 11.43 + stand * 1.6 + swish * .27 + 1.73 * Lift - 1.15 * tail;
             double tz = -9.96 - Run * 3.9 - 1.65 * back + 1.5 * (stretchBack - tail);
+            tx+=3.3*Curl;
+            ty-=6.7*Curl;
+            tz+=9.5*Curl;
             Limb(coat, 2.27,7.6,-8-back,2.36, tx,ty,tz,3.78, 1.37);
-            Limb(coat, tx,ty,tz,3.78, tx+2.1,ty+1.65,tz-.6,3.91);
-            Limb(gold, tx+2.1,ty+1.65,tz-.6,3.83, tx+4.76,ty+4.2,tz-1.5,3.12, .44);
-            Limb(coat, tx+4.76,ty+4.2,tz-1.5,3.24, 18.41+wag*.48-Run*5,
-                20.92+swish+Lift*1.61-6*Curl-1.6*tail, tz-2.6-Run*3.22, .44);
+            double bandX=tx+2.1, bandY=ty+1.65-1.9*Curl, bandZ=tz-.6+5.8*Curl;
+            double tipX=tx+4.76-5*tuckHead, tipY=ty+4.2-4.6*Curl, tipZ=tz-1.5+10*Curl;
+            Limb(coat, tx,ty,tz,3.78, bandX,bandY,bandZ,3.91);
+            Limb(gold, bandX,bandY,bandZ,3.83, tipX,tipY,tipZ,3.12, .44);
+            Limb(coat, tipX,tipY,tipZ,3.24, 18.41+wag*.48-Run*5-14*tuckHead,
+                20.92+swish+Lift*1.61-18*Curl-1.6*tail, tz-2.6-Run*3.22+16*tuckHead, .44);
             for (int s = -1; s <= 1; s += 2)
             {
                 double front = PawPhase(s, false), rear = PawPhase(s, true);
@@ -213,14 +219,8 @@ namespace DittoDesktop
 
                 double ax = s * (3.29 + Lift * 3.38 + Walk * .89);
                 double ay = 1.74 - rise + up * up * Walk * (3.35 + .55 * Run) + Lift * 7.1;
-                double az = 5.56 + chest + drive * stride + Lift * 5.73;
-                if(s==pawSide && batting) Reach(ref ax,ref ay,ref az,13);
-                else if(s==pawSide)
-                {
-                    ax+=s*swat*3.4;
-                    ay+=swat*(4.5+.35*swatHeight);
-                    az+=swat*4.2;
-                }
+                double az = 5.56 + chest + drive * stride + Lift * 5.73+5*Curl;
+                if(s==pawSide) Reach(ref ax,ref ay,ref az,8);
                 Limb(coat, s*4.1,10.61,3.9+chest,3.14, ax,ay+.29,az,2.05, .88);
                 Ball(coat, ax,ay,az+1,2.75,1.68,3.13);
                 CMoonLegMark(s, ax, ay, az, chest);

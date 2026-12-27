@@ -158,38 +158,56 @@ namespace DittoDesktop
                 Check(dot.Y-tiptoe.Center.Y>=24 && Math.Abs(dot.X-tiptoe.Center.X)<23 &&
                     tiptoe.Walk>.18 && tiptoe.Run<.01,"small steps keep slow dot near front paws");
                 for(int t=3216;t<=3808;t+=16) tiptoe.Tick(dot,screen,1,t);
-                Point planted=tiptoe.Center;
                 tiptoe.Input(1,0,dot,3824,1);
                 tiptoe.Input(2,0,dot,3904,1);
-                Point awayDot=new Point(dot.X-12,dot.Y);
-                for(int t=3904;t<=4048;t+=16) tiptoe.Tick(awayDot,screen,1,t);
-                Check(tiptoe.Center==planted,"keep planted feet when moving within reach during tap");
-                Check(tiptoe.Swat>.95 && tiptoe.PawSide==1 &&
-                    Math.Abs(tiptoe.Center.X+tiptoe.ReachX-dot.X)<1 &&
-                    Math.Abs(tiptoe.Center.Y+tiptoe.ReachY-dot.Y)<1,"paw aims at click after pointer moves");
-                using(var contactRig=new Rig())
-                using(var contact=new Bitmap(96,96))
-                using(var canvas=Graphics.FromImage(contact))
+                for(int t=3904;t<=4208;t+=16) tiptoe.Tick(dot,screen,1,t);
+                Check(tiptoe.Animation==Pose.Tap && tiptoe.Swat==0 && Math.Abs(tiptoe.Phase-.48)<.02,
+                    "single click keeps the original jump timing without a paw strike");
+                for(int t=4224;t<=4608;t+=16) tiptoe.Tick(dot,screen,1,t);
+                Check(tiptoe.Animation==Pose.Idle,"settle after click");
+
+                double lastCadence=0;
+                foreach(int speed in new[]{25,68,125,220,360,510})
                 {
-                    canvas.TranslateTransform(48,48);
-                    foreach(int form in new[]{0,5,9})
+                    var gait=new Motion(new Options());
+                    double turns=0;
+                    for(int t=0;t<=1800;t+=10)
                     {
-                        var strike=new Motion(new Options {FormIndex=form,FollowDistance=36});
-                        strike.Tick(dot,screen,1,0);
-                        strike.Input(1,0,dot,100,1);
-                        strike.Input(2,0,dot,160,1);
-                        for(int t=160;t<=304;t+=16) strike.Tick(dot,screen,1,t);
-                        canvas.Clear(Color.Transparent);
-                        contactRig.Draw(canvas,strike,36,false);
-                        int xc=48+dot.X-strike.Center.X, yc=48+dot.Y-strike.Center.Y;
-                        bool touches=false;
-                        for(int i=-4;i<=4;i++) for(int j=-4;j<=4;j++)
-                            if(i*i+j*j<=16 && contact.GetPixel(xc+i,yc+j).A>150) touches=true;
-                        Check(touches,"paw reaches dot without impact effects, form "+form);
+                        double old=gait.Beat;
+                        gait.Tick(new Point(220+t*speed/1000,360),screen,1,t);
+                        if(t>800) turns+=(gait.Beat-old+2*Math.PI)%(2*Math.PI)/(2*Math.PI);
                     }
+                    Check(turns>Math.Max(.8,lastCadence+.08) && turns<4.6,"smoothly increasing stride frequency at "+speed);
+                    lastCadence=turns;
                 }
-                for(int t=4064;t<=4416;t+=16) tiptoe.Tick(awayDot,screen,1,t);
-                Check(tiptoe.Swat<.01 && tiptoe.Animation==Pose.Idle,"paw retracts after tap");
+
+                Motion doze=new Motion(new Options());
+                for(int t=0;t<=13900;t+=20)
+                    doze.Tick(new Point(dot.X+(t>600 ? t%40==0 ? 1 : -1 : 0),dot.Y),screen,1,t);
+                Check(doze.Animation==Pose.Sleep,"minor sensor noise allows falling asleep");
+
+                Motion nap=new Motion(new Options{FollowDistance=36});
+                for(int t=0;t<=14300;t+=20) nap.Tick(dot,screen,1,t);
+                Point nest=nap.Center;
+                for(int t=14320;t<=14800;t+=20)
+                    nap.Tick(new Point(dot.X+(t%40==0 ? 2 : -2),dot.Y),screen,1,t);
+                Check(nap.Animation==Pose.Sleep && nap.Curl>.95 && nap.Center==nest,"sleep through small sensor jitter");
+                nap.Tick(new Point(dot.X-9,dot.Y),screen,1,14820);
+                Check(nap.Animation==Pose.Idle && nap.Curl>.65 && nap.Center==nest,"unfold in place on a nearby wake");
+                for(int t=14840;t<=15100;t+=20) nap.Tick(new Point(dot.X-9,dot.Y),screen,1,t);
+                Check(nap.Wake>.9 && nap.Walk<.01,"stretch before returning to rest");
+                for(int t=15120;t<=15600;t+=20) nap.Tick(new Point(dot.X-9,dot.Y),screen,1,t);
+                Check(nap.Curl<.02 && nap.Center==nest && nap.Swat==0,"awake without chasing a nearby dot");
+
+                var tease=new Motion(new Options {FollowDistance=36});
+                for(int t=0;t<=800;t+=16) tease.Tick(dot,screen,1,t);
+                Point closeDot=new Point(dot.X-21,dot.Y+7);
+                for(int t=816;t<=912;t+=16) tease.Tick(closeDot,screen,1,t);
+                Check(tease.LookX>.05 && tease.Swat<.1,"look before reaching for nearby movement");
+                for(int t=928;t<=1120;t+=16) tease.Tick(closeDot,screen,1,t);
+                Check(tease.Swat>.85 && tease.Walk<.01,"reach after watching without moving feet");
+                for(int t=1136;t<=2416;t+=16) tease.Tick(closeDot,screen,1,t);
+                Check(tease.Swat<.01,"relax without repeated swats at a stationary cursor");
 
                 for(int t=0;t<=5400;t+=16)
                 {

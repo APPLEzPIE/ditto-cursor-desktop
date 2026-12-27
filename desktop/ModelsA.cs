@@ -92,8 +92,11 @@ namespace DittoDesktop
 
         private double PawPhase(int side, bool rear)
         {
-            return Beat + (rear ? PI + .62 * (1 - Run) : 0)
-                + (side < 0 ? PI * (1 - Run) + .55 * Run : 0);
+            // Longer support than swing at a walk. At speed, gather each pair
+            // with a small lead instead of landing both feet on the same frame.
+            double phase=Beat+(rear ? PI+.83-.64*Run : 0)
+                +(side<0 ? PI*(1-Run)+.62*Run : 0);
+            return phase+(.31-.49*Run)*Math.Sin(phase);
         }
 
         // Signed separation of the fore and hind pairs, using the same timing as the paws.
@@ -107,7 +110,7 @@ namespace DittoDesktop
         private void AEevee()
         {
             const int honey = 0xD68B52, chocolate = 0x714032, milk = 0xFFF0CA, chestnut = 0xBC693B;
-            double wag = 1.2 * Math.Sin(Time * 2.9) + Walk * 1.8 * Math.Sin(Beat - .8) - Turn * 2.45;
+            double wag = (1-Curl)*1.2*Math.Sin(Time*2.9) + Walk*2.35*Math.Sin(Beat-.98) - Turn*2.45;
             double raised = 1.8 * Flop - Run * 3.5 + Lift - Curl * 5;
             double stretchBack = SpineExtension();
             double gather = Math.Max(0, -stretchBack);
@@ -116,10 +119,14 @@ namespace DittoDesktop
             double tail = SpineExtension(.57);
             double x = 11.3 + wag - 3 * stand, y = Math.Max(5.6, 13.4 + raised + 2.4 * stand - tail);
             double z = -12.8 - 3 * Run - 1.7 * back + 1.4 * (stretchBack - tail);
+            // Wrap the brush around the flank as the chin comes to rest.
+            x+=3.1*Curl;
+            y-=3.6*Curl;
+            z+=11*Curl;
             Limb(honey, .8, 7, -6.7 - back, 2.12, x, y, z, 5.5, 1.75);
-            Limb(honey, x, y, z, 5.35, x + 2.75, y + 4, z - 1, 4.13, 1.65);
-            Limb(milk, x + 2.7, y + 4.45, z - 1, 4.3, x + 4, y + 10, z - 2.4, .52, 1);
-            Limb(milk, x + 2.2, y + 4.2, z + 1.6, 2.65, x + 1.4, y + 1, z + 2.17, .56);
+            Limb(honey, x, y, z, 5.35, x + 2.75-3*Curl, y + 4-4*Curl, z - 1+7*Curl, 4.13, 1.65);
+            Limb(milk, x + 2.7-3*Curl, y + 4.45-4*Curl, z - 1+7*Curl, 4.3, x + 4-11*tuckHead, y + 10-11*Curl, z - 2.4+17*tuckHead, .52, 1);
+            Limb(milk, x + 2.2-3*Curl, y + 4.2-4*Curl, z + 1.6+5*Curl, 2.65, x + 1.4-3*Curl, y + 1, z + 2.17+7*Curl, .56);
             Ball(honey, 0, 8.2 + 1.18 * gather - .27 * stretchBack, -2.6 - .4 * back, 8.35, 7.6 - 1.03 * stand, 9.15 + back, 2);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -135,14 +142,8 @@ namespace DittoDesktop
                     double paw = s * (pair > 0 ? 4.1 + Lift * 2.7 : 7.8 - stand * 2.35);
                     if (pair > 0)
                     {
-                        reach += Lift * 5 + Curl * 2;
-                        if(s==pawSide && batting) Reach(ref paw,ref wrist,ref reach,13);
-                        else if(s==pawSide)
-                        {
-                            paw+=s*swat*3.2;
-                            wrist+=swat*(4.3+.35*swatHeight);
-                            reach+=swat*4;
-                        }
+                        reach += Lift * 5 + Curl * 5.5;
+                        if(s==pawSide) Reach(ref paw,ref wrist,ref reach,8);
                         Limb(honey, s * 4.9, 10.35, 4 + chest, 3.02, paw, wrist + .53, reach, 2.46, .92);
                     }
                     else
@@ -158,7 +159,7 @@ namespace DittoDesktop
                 }
             }
             // Carry the ruff and head forward together as the back unfolds.
-            root += baseZ * chest;
+            root += baseZ * (chest+3.9*tuckHead) - baseY * (6.55*tuckHead+.46*Walk*Math.Cos(Beat*2-.65));
             Body();
             // Overlapping ruff tufts wrap all the way round the neck.
             Ball(milk, 0, 12.45, .85, 10.4, 4.8, 10.3, 1.55);
@@ -176,6 +177,7 @@ namespace DittoDesktop
             for (int s = -1; s <= 1; s += 2)
             {
                 double fold = 1.6 * Flop + .58 * Math.Sin(Time * 2.4 + s * 1.8) - 4.9 * Curl - 2.5 * Run;
+                fold+=s*twitch*1.7+alert*3.3+prepare*s*pawSide*1.75+1.14*Run*Math.Sin(Beat-.83);
                 double ex = s * (15.5 - fold * .4) - Turn * 1.85;
                 double ey = 36.6 + fold - Turn * s * 1.5;
                 double ez = -.8 - 5.7 * Run - s * Turn * 2.25 - .8 * Spring;

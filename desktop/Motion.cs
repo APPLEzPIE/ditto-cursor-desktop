@@ -50,15 +50,13 @@ namespace DittoDesktop
 
         internal void Reset(long now)
         {
-            Bat = Down = false; action = Pose.Idle; positioned = false;
+            Down = false; action = Pose.Idle; positioned = false;
             lastInput = now; lastTapTime = lastMove = -10000; turns = 0;
             previousDx = previousDy = 0; travel = 0;
         }
 
-        internal bool Bat { get; private set; }
-        private void Play(Pose next, long now, int duration, bool bat=false)
+        private void Play(Pose next, long now, int duration)
         {
-            Bat=bat;
             actionStart = now;
             dropped=next==Pose.Tap && action==Pose.Drag;
             if (next==Pose.Tap) Rebound=action==Pose.Hold || dropped;
@@ -96,7 +94,6 @@ namespace DittoDesktop
             if ((flags & 1) != 0)
             {
                 Down = true;
-                Bat = false;
                 press = p;
                 pressedAt = now;
                 action = Pose.Idle;
@@ -119,8 +116,7 @@ namespace DittoDesktop
                 {
                     lastTap = p; lastTapTime = now;
                     swatAt=-2000;
-                    PawSide=Math.Abs(press.X-Center.X)<3*dpi ? (PawSide==1 ? -1 : 1) : Math.Sign(press.X-Center.X);
-                    Play(Pose.Tap, now, options.Sculpted ? 430 : 630, options.Sculpted);
+                    Play(Pose.Tap, now, 630);
                 }
             }
             if (Down) return;
@@ -286,20 +282,25 @@ namespace DittoDesktop
         private double interest;
         private int watchDistance;
         private long swatAt=-2000;
-        internal double Swat, LookX, LookY, ReachX, ReachY;
+        internal double Swat, Prepare, LookX, LookY, ReachX, ReachY;
+        private long wakeAt=-2000;
+        internal double Wake;
         internal int PawSide;
         private double lookVX, lookVY;
 
         private Point Follow(Point p, Rectangle area, double dpi, int radius, bool reset, long now)
         {
-            Swat=0;
+            // Let an unfinished reach trail off when the toy leaves the play area.
+            double release=action==Pose.Idle && !Down && !reset ? Math.Exp(-.021*Math.Max(0,now-lastTick)) : 0;
+            Prepare*=release;
+            Swat*=release;
             if(reset || watchDistance!=options.FollowDistance || action==Pose.Drag || Dropping)
             {
                 watching=false;
                 swatAt=-2000;
             }
             watchDistance=options.FollowDistance;
-            if(!reset && !watching && p!=prev && ((action==Pose.Idle && !Down) || Bat) && now-lastMove>155 &&
+            if(!reset && !watching && p!=prev && action==Pose.Idle && !Down && now-lastMove>155 &&
                 now-chaseStart>580 && Math.Abs(vx)+Math.Abs(vy)<12*dpi &&
                 Math.Abs(Distance(prev,Center)/dpi-watchDistance)<8)
             {
@@ -315,20 +316,29 @@ namespace DittoDesktop
                 if(away<=reach && !(Down && Distance(p,press)>7*dpi))
                 {
                     // A sensor wobble should not cause a full glance or a paw strike.
-                    interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-1.5)/9));
-                    if(action==Pose.Idle && !Down && p!=prev && now-swatAt>1150 &&
+                    interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-2.5)/11));
+                    if(action==Pose.Idle && !Down && p!=prev && now-swatAt>1350 && now-wakeAt>450 &&
                         Distance(p,watchStart)>Math.Max(10,watchDistance*.48)*dpi)
                     {
                         swatAt=now;
                         PawSide=p.X>=watchSeat.X ? 1 : -1;
                         watchStart=p;
+                        ReachX=(p.X-watchSeat.X)*36.0/ScaleSize;
+                        ReachY=(p.Y-watchSeat.Y)*36.0/ScaleSize;
                     }
                     if(action==Pose.Idle && !Down)
                     {
-                        ReachX=(p.X-watchSeat.X)*36.0/ScaleSize;
-                        ReachY=(p.Y-watchSeat.Y)*36.0/ScaleSize;
+                        // Watch first, lift one paw, then commit to the last seen point.
                         double t=(now-swatAt)*.001;
-                        Swat=Ease(t/.14)*(1-Ease((t-.16)/.25));
+                        if(t<.19)
+                        {
+                            double follow=1-Math.Exp(-.021*Math.Max(0,now-lastTick));
+                            ReachX+=((p.X-watchSeat.X)*36.0/ScaleSize-ReachX)*follow;
+                            ReachY+=((p.Y-watchSeat.Y)*36.0/ScaleSize-ReachY)*follow;
+                            if(t<.09 && Math.Abs(ReachX)>3) PawSide=ReachX>=0 ? 1 : -1;
+                        }
+                        Prepare=Ease(t/.17)*(1-Ease((t-.17)/.12));
+                        Swat=Ease((t-.15)/.14)*(1-Ease((t-.33)/.32));
                     }
                     if(now-lastMove>1450 && p==prev)
                     {
@@ -339,6 +349,7 @@ namespace DittoDesktop
                 }
                 // Rebuild from the escape direction. Small loops must never be replayed.
                 watching=false;
+                swatAt=-2000;
                 path.Clear();
                 double dx=p.X-watchSeat.X, dy=p.Y-watchSeat.Y;
                 double scale=80*dpi/Math.Max(1,Distance(p,watchSeat));
@@ -512,7 +523,18 @@ namespace DittoDesktop
                     work.Bottom-(work.Bottom<area.Bottom ? pad : 0));
             }
             bool reset = !positioned || (!recovered && (now - lastTick > 350 || !area.Contains(Center)));
+            // Keep the sleep anchor fixed, so a deliberate slow move still wakes us.
+            if(reset) wakeAt=-2000;
+            if(action==Pose.Sleep && p!=prev)
+            {
+                if(!reset && Distance(p,prev)<=3*dpi) p=prev;
+                else { action=Pose.Idle; wakeAt=now; }
+            }
+            double wake=(now-wakeAt)*.001;
+            Wake=action==Pose.Idle && !Down ? Ease(wake/.28)*(1-Ease((wake-.28)/.36)) : 0;
             Point goal=Follow(p,area,dpi,radius,reset,now);
+            // Ignore the same dead zone for the idle timer as for the gaze.
+            if(watching && action==Pose.Idle && !Down && interest==0) p=prev;
             int goalX=goal.X, goalY=goal.Y;
             if (reset)
             {
@@ -558,12 +580,11 @@ namespace DittoDesktop
             }
             else dock=0;
             if (action==Pose.Spin) AdvanceRoll(now);
-            else if (now>=until) { action=Pose.Idle; Bat=false; }
+            else if (now>=until) action=Pose.Idle;
             int pointerDX=p.X-prev.X, pointerDY=p.Y-prev.Y;
             if (p != prev)
             {
                 lastMove = lastInput = now;
-                if (action == Pose.Sleep) action = Pose.Idle;
                 if (!Down && action == Pose.Idle) Shake(p, now, dpi);
                 prev = p;
             }
@@ -573,13 +594,6 @@ namespace DittoDesktop
             if (!watching && action == Pose.Idle && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi))
                 Animation = vx < 0 ? Pose.Left : Pose.Right;
             Integrate(p, now, dpi, dt, reset,pointerDX,pointerDY);
-            if(Bat)
-            {
-                // The paw follows the click, even if the cursor has already moved on.
-                ReachX=(press.X-Center.X)*36.0/ScaleSize;
-                ReachY=(press.Y-Center.Y)*36.0/ScaleSize;
-                Swat=Ease((Phase-.06)/.24)*(1-Ease((Phase-.37)/.46));
-            }
             if(action==Pose.Copy)
             {
                 double close=Ease((until-now)/390.0);

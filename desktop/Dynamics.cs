@@ -8,7 +8,7 @@ namespace DittoDesktop
         internal double Time, Phase, Beat, Walk, Run, Yaw, HeadYaw, Pitch, Spring, Turn, Flop, Curl, Clearance;
         internal bool Rebound, Resting;
         private double walkV, runV, yawV, headV, pitchV, springV, turnV, flopV, curlV;
-        private double heading, envelope, oldSpeed, oldElevation, inputX, inputY;
+        private double pace, heading, envelope, oldSpeed, oldElevation, inputX, inputY;
         private long nextRest, gestureAt;
         private int gesture = -1;
         private double hopV, leanV, stretchV;
@@ -71,13 +71,13 @@ namespace DittoDesktop
                 LookX=LookY=lookVX=lookVY=0;
                 Yaw = HeadYaw = -.18; heading = 0;
                 yawV=headV=walkV=runV=pitchV=springV=turnV=flopV=curlV=0;
-                Walk=Run=Pitch=Spring=Turn=Flop=Curl=envelope=oldSpeed=oldElevation=inputX=inputY=0;
+                pace=Walk=Run=Pitch=Spring=Turn=Flop=Curl=envelope=oldSpeed=oldElevation=inputX=inputY=0;
             }
 
             bool play=watching && action==Pose.Idle && !Down;
             if(watching) dx=dy=0;
             double focus=play ? interest*(1-Ease((now-lastMove-350)/1100.0)) : 0;
-            double radius=Math.Max(14,options.FollowDistance)*dpi;
+            double radius=Math.Max(14,options.FollowDistance*(1-.34*focus))*dpi;
             SpringStep(ref LookX,ref lookVX,focus*Clamp((p.X-x)/radius,-1,1),dt,17,.94);
             double down=action==Pose.Idle && !Down && !watching ? tiptoe*(1-Ease((now-lastMove-180)/650.0)) : 0;
             SpringStep(ref LookY,ref lookVY,Math.Max(down,focus)*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
@@ -98,20 +98,22 @@ namespace DittoDesktop
             Resting = now > nextRest && Math.Abs(headV)+Math.Abs(yawV)<.3 && Math.Abs(curlV)<.1;
             double speed01 = Clamp(speed/920,0,1);
             double chase = 1-Ease((now-chaseStart-250)/160.0);
-            double weight = locomotion ? Math.Max(Ease((speed-6)/67.0),.50*tiptoe*Ease(speed/24))*(1-chase) : 0;
-            SpringStep(ref Walk,ref walkV,weight,dt,23,.85);
-            SpringStep(ref Run,ref runV,locomotion?Ease((speed-185)/400)*(1-chase):0,dt,18,.84);
+            // Smooth the travelling speed across mouse reports and turns. Footfall
+            // frequency rises continuously even while the stride is lengthening.
             double bodySpeed = Math.Sqrt(vx*vx+vy*vy)/dpi;
-            // Lengthen the stride at a gallop, keeping the phase continuous.
-            double stride = (58+65*Ease((speed-65)/175)+68*Run)*Math.Sqrt(options.Size/36.0);
-            double rate = Clamp((.55*bodySpeed+.45*speed)/stride, .88, 3.8);
-            Beat = (Beat + dt * 2*Math.PI*rate*Clamp(Walk*1.55,0,1)) % (2*Math.PI);
+            double travelSpeed=locomotion && !watching ? Math.Min(1100,.62*speed+.38*Math.Min(bodySpeed,speed+85)) : 0;
+            pace+=(travelSpeed-pace)*(1-Math.Exp(-dt*(travelSpeed>pace?22:29)));
+            double weight=locomotion ? Ease((pace-4)/23)*(.53+.47*Ease((pace-20)/60))*(1-chase) : 0;
+            SpringStep(ref Walk,ref walkV,weight,dt,24,.88);
+            SpringStep(ref Run,ref runV,locomotion?Ease((pace-160)/320)*(1-chase):0,dt,18,.85);
+            double rate=.80+3.65*(1-Math.Exp(-pace/(335*Math.Sqrt(options.Size/36.0))));
+            Beat = (Beat + dt * 2*Math.PI*rate*Ease(Walk/.48)) % (2*Math.PI);
 
             double curious = locomotion && !Down ? Ease((speed-4)/12)*(1-Ease((speed-20)/35))*activity : 0;
             double targetWeight=locomotion?Math.Max(chase,Ease((speed-7)/48)*activity*(1-.78*curious)):0;
             envelope += (targetWeight-envelope)*(1-Math.Exp(-dt*(targetWeight>envelope?28:11)));
             bool active = envelope>.21;
-            double rest = .24*Math.Sin(Time*1.14)+.12*Math.Sin(Time*2.18);
+            double rest = (.24*Math.Sin(Time*1.14)+.12*Math.Sin(Time*2.18))*(1-focus);
             if (distance>5) rest += action==Pose.Spin ? -.24 : .24*Clamp((p.X-x)/(dpi*32),-1,1);
             // Look back toward the pointer, then stretch before settling down.
             double idle = (now-lastInput)*.001;
@@ -124,7 +126,7 @@ namespace DittoDesktop
             double sleepy=action==Pose.Idle && !Down ? Ease((idle-10.45)/.68)*(1-Ease((idle-11.65)/.74)) : 0;
             SpringStep(ref Yawn,ref yawnV,sleepy,dt,16,.85);
             rest += (Clamp((p.X-x)/ScaleSize,-1,1)*1.24-rest)*glance;
-            if (action==Pose.Sleep) rest=-.28;
+            if (action==Pose.Sleep) rest=-1.05;
             if (action!=Pose.Idle) rest *= .45;
             if (envelope<.01 && speed<14 && chase==0) heading=Yaw;
             double requested = Yaw+Angle(rest-Yaw)*(1-envelope)+Angle(heading-Yaw)*envelope;
@@ -145,9 +147,8 @@ namespace DittoDesktop
             double bounce = Math.Cos(Beat*2);
             double launch = Clamp((speed01-oldSpeed)/Math.Max(.01,dt)*.075,-1,1);
             oldSpeed = speed01;
-            double stress = (Walk*.48+Run*.28)*bounce + launch*1.03*(1-chase);
-            if (Bat) stress=Phase<.14 ? .32 : Phase<.34 ? -.65 : Phase<.5 ? .26 : 0;
-            else if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
+            double stress = (Walk*.30+Run*.18)*bounce + launch*1.03*(1-chase);
+            if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
             if (action==Pose.Hold) stress=-.8;
             SpringStep(ref Spring,ref springV,stress,dt,28,.48);
             double elevation = Walk*Math.Sin(Beat*2) + Spring*.62;
@@ -155,7 +156,7 @@ namespace DittoDesktop
             oldElevation=elevation;
             SpringStep(ref Flop,ref flopV,Clamp(.06*force+.38*launch,-1,1),dt,22,.4);
             SpringStep(ref Pitch,ref pitchV,.26*Run+.11*Walk+.26*launch+.08*Spring-.23*glance-.32*IdleStretch-.34*Yawn,dt,19,.55);
-            SpringStep(ref Curl,ref curlV,action==Pose.Sleep ? 1 : 0,dt,action==Pose.Sleep ? 6 : 13,.74);
+            SpringStep(ref Curl,ref curlV,action==Pose.Sleep ? 1 : 0,dt,action==Pose.Sleep ? 4.9 : 11,.88);
         }
     }
 }

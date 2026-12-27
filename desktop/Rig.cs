@@ -12,10 +12,10 @@ namespace DittoDesktop
         const int Lilac=0xd391f4;
         private readonly Volume volume = new Volume();
         internal bool Sticker=true;
-        private double stand, rise, swat, swatHeight, swatX, swatY;
+        private double stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
-        private bool batting;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
+        private double tuckHead, twitch, alert;
         private double yaw, headAngle, pitch, roll, stretch, widen, squash, bob, jump, flatten;
         private double yawn, shrink, p, gaze, expression, wink;
         private int id;
@@ -55,7 +55,9 @@ namespace DittoDesktop
         // Offset the end of an attached limb in screen space as the body turns.
         private void Reach(ref double x,ref double y,ref double z,double limit)
         {
-            z+=3*swat;
+            if(prepare+swat<=0) return;
+            y+=4.4*prepare;
+            z+=3*swat+1.6*prepare;
             Vec tip=Project(x,y,z);
             double dx=swatX-tip.X, dy=swatY-tip.Y;
             double reach=swat*Math.Min(1,limit/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
@@ -158,12 +160,12 @@ namespace DittoDesktop
         private void Ditto()
         {
             double stride=Math.Sin(Beat), swing=Math.Cos(Beat);
-            double heave=Walk*(.72+.67*Run);
-            double ripple=Math.Sin(Time*3.1)*.34;
+            double heave=Walk*(.83+.53*Run);
+            double ripple=Math.Sin(Time*3.1)*.34+.53*Walk*Math.Cos(Beat-.5);
             double sink=flatten*2+Curl*2.6;
             // The belly and foot pads settle first. Their support alternates left/right.
             Ball(Lilac,0,11.1,0,14.15,10.9,11.65,6);
-            Ball(Lilac,-.4,5.9,1,14.78,5.8,10.75,5);
+            Ball(Lilac,-.4,5.9,1,14.78,5.8,10.75+Run*1.8,5);
             for(int s=-1;s<=1;s+=2)
             {
                 double step=s*stride*heave;
@@ -174,8 +176,8 @@ namespace DittoDesktop
             }
             Ball(Lilac,-.6,4.11+.22*ripple,7.08,7.65,4.54,5.21,4.6);
             // Head lobes ripple out of phase with the base. The contour is purposefully asymmetric.
-            double crown=20.1+Flop*.48+heave*.22-sink;
-            double sway=.65*Turn+1.12*Walk*stride+(Sticker?.65*Math.Sin(Time*1.9):0);
+            double crown=20.1+Flop*.65+heave*.22-sink-1.45*tuckHead+1.24*alert;
+            double sway=.65*Turn+1.87*Walk*Math.Sin(Beat-.44)+(Sticker?.65*Math.Sin(Time*1.9):0);
             Ball(Lilac,sway*.4,14.1,0,13.55,10.85,9.8,7.5);
             Head(12);
             Ball(Lilac,sway,crown-.8,.13,12.35,8.05,9.58,6.4);
@@ -188,11 +190,11 @@ namespace DittoDesktop
                 double wave=Math.Sin(Time*2.85+s*1.46);
                 double beat=heave*s*stride;
                 double up=Lift*(1+.12*s)+.06*wave;
-                double ex=s*(14.01+.58*wave+1.07*up-1.46*Curl);
+                double ex=s*(14.01+1.45*Walk+.58*wave+1.07*up-1.46*Curl);
                 double ey=16.35-1.94*s+8.8*up+1.8*beat+1.4*Flop-6.6*Curl-4*flatten;
                 if(Sticker)ey+=.68*wave-1.22*s+beat*.78;
-                double ez=1.54+beat*3.5+2.2*up-1.7*Run;
-                if(s==pawSide) Reach(ref ex,ref ey,ref ez,batting ? 19 : 15);
+                double ez=1.54-beat*5.15+2.2*up-2.3*Run+3.6*Curl;
+                if(s==pawSide) Reach(ref ex,ref ey,ref ez,14);
                 double width=4.55-.24*s;
                 Limb(Lilac,s*8.5,14.5,0,6.45,ex,ey,ez,width,5.0);
                 Ball(Lilac,ex,ey,ez,width,4.46+.36*Flop,5.26,1.8);
@@ -227,12 +229,26 @@ namespace DittoDesktop
             Spring=m.Spring;Flop=m.Flop;Turn=m.Turn;Curl=Clamp(m.Curl);
             yaw=m.Yaw;headAngle=m.HeadYaw-m.Yaw;
             pitch=m.Pitch+.04*Curl;roll=.22*Turn+.085*Walk*Math.Sin(Beat);
-            double breath=.5*Math.Sin(Time*3.23)+.5*Math.Sin(Time*2.59+.38);
+            // The body settles before the chin. An occasional ear flick breaks the breathing cycle.
+            tuckHead=Ease((Curl-.22)/.78);
+            twitch=tuckHead*(Pulse(Time%5.8,2.06,.086)+.58*Pulse(Time%5.8,2.32,.09));
+            alert=m.Wake*(1-Walk)*(1-m.Air);
+            double breath=(1-Curl)*(.5*Math.Sin(Time*3.23)+.5*Math.Sin(Time*2.59+.38))
+                +Curl*(Math.Sin(Time*1.92)+.16*Math.Sin(Time*3.84));
             gaze=-.055+.041*breath+.035*Math.Cos(Time*1.93);
             wink=Pulse(Time%4.17,.87,.062)+Pulse(Time%7.29,4.3,.056);
             double drive=Walk*(.45+.55*Run);
-            double hop=Math.Max(0,Math.Sin(Beat*2-.9));
-            jump=0;bob=(id==0?5.4:3.6)*drive*hop + .28*Walk;
+            double hop=Math.Pow(.5+.5*Math.Cos(Beat*2),2);
+            jump=0;bob=(id==0?4.4:3.6)*drive*hop + .18*Walk;
+            if(id==0)
+            {
+                // Keep the face and the opposing arm swings visible in profile.
+                double side=Walk*Math.Sin(yaw);
+                yaw-=.61*side;
+                headAngle-=.15*side;
+                pitch+=.12*Run*Math.Sin(Beat*2-.6);
+                roll+=.055*Walk*Math.Sin(Beat-.6);
+            }
             // Lift the torso independently of planted feet.
             bool moving=pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right;
             stand=moving && !m.Dropping ? Ease(Walk*1.65)*(1-Curl) : 0;
@@ -241,20 +257,31 @@ namespace DittoDesktop
             {
                 bool four=id==2 || id==5 || id==9;
                 pitch-=Walk*(four || id==8 ? .085+.16*Run : .055+.085*Run);
-                if(id==5 || id==9) pitch-=.085*Walk*Run;
+                if(id==5 || id==9)
+                {
+                    // One flight per bound, with the head leading the shoulders.
+                    double fly=Math.Max(0,SpineExtension(-.36));
+                    bob=4.6*fly*fly;
+                    pitch+=Run*(.11*Math.Cos(Beat+.24)-.04);
+                    gaze-=.09*Run*Math.Cos(Beat-.12);
+                }
                 roll-=.055*Walk*Math.Sin(Beat);
-                bob*=Run*(id==8 ? .35 : four ? .65 : 1);
+                if(id!=5 && id!=9) bob*=Run*(id==8 ? .35 : four ? .65 : 1);
                 double height=id==8 ? 7.6 : id==9 ? 4.35 : id==5 ? 3.25 :
                     id==2 ? 2.1 : id==7 ? 1.7 : id==6 ? 2.2 : 3.1;
                 double weight=(id>=2 && id<=4 ? -1 : 1)*Math.Cos(2*Beat);
-                rise=stand*(height*(1-.16*Run)+weight*(id==8 ? .69 : .42));
+                if(id==5 || id==9) weight=weight*(1-Run)-Run*Math.Sin(Beat);
+                rise=stand*(height*(1-.16*Run)+weight*(id==8 ? .69 : .58));
             }
-            squash=.108*Spring+.038*breath-(id==0?.18:.13)*Curl;
+            bool fox=id==5 || id==9;
+            squash=.094*Spring+(.038+.024*Curl)*breath-(id==0?.35:fox?.18:.27)*Curl;
+            if(id==0) squash+=Walk*(.055+.044*Run)*Math.Cos(2*Beat-.44);
             flatten=expression=Lift=0;
-            pitch+=.27*Curl;
-            roll-=.17*Curl;
-            squash-=.12*Curl;
-            gaze+=.18*Curl;
+            pitch+=(fox?.035:.21)*Curl-.16*alert;
+            roll-=(fox?.06:.14)*Curl;
+            headAngle-=.27*tuckHead;
+            gaze+=(fox?.12:.18)*tuckHead-.13*alert;
+            squash+=.13*alert;
             yawn=pose==Pose.Idle ? Clamp(m.Yawn) : 0;
             if (pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right)
             {
@@ -265,17 +292,17 @@ namespace DittoDesktop
                 Lift=.9*m.Air;
                 gaze+=.34*m.LookY;
             }
-            batting=m.Bat;
-            swat=pose==Pose.Idle || batting ? m.Swat : 0;
+            prepare=moving ? m.Prepare : 0;
+            swat=moving ? m.Swat : 0;
             pawSide=m.PawSide;
-            swatHeight=1.8-9*m.LookY;
             swatX=m.ReachX;
             swatY=m.ReachY;
             if (pose==Pose.Idle)
             {
-                roll+=.082*m.LookX+.11*pawSide*swat;
-                squash-=.065*swat;
-                Lift+=.22*swat;
+                roll+=.096*m.LookX+pawSide*(.13*swat-.08*prepare);
+                squash+=.052*prepare-.078*swat;
+                gaze+=.105*swat;
+                Lift+=.15*prepare;
                 jump+=12*m.IdleHop;
                 roll+=.41*m.IdleLean;
                 headAngle+=.45*m.IdleLean;
@@ -303,17 +330,6 @@ namespace DittoDesktop
                 jump=6.8*bounce;
                 wink=Math.Max(wink,land);
                 expression=.85*bounce;
-            }
-            else if (batting)
-            {
-                double lift=Pulse(p,.12,.085);
-                double lean=swat-.26*lift;
-                headAngle+=.32*lean*Math.Tanh(swatX/17);
-                gaze+=lean*.43*Math.Tanh(swatY/18);
-                roll+=.17*pawSide*lean;
-                squash-=.095*swat;
-                Lift=.32*lift;
-                expression=swat;
             }
             else if (pose==Pose.Tap)
             {
@@ -394,13 +410,7 @@ namespace DittoDesktop
                     Shape(scale*growth,spread*Math.Cos(a),lift,.4*split*Math.Cos(a));
                 }
             }
-            else if(batting)
-            {
-                double dx=swatX-pawSide*8,dy=swatY-11;
-                double lean=swat*Math.Min(.69,18/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
-                Shape(scale,lean*dx,-lean*dy,0);
-            }
-            else Shape(scale,swat*3.2*m.LookX,-swat*2.6*m.LookY,0);
+            else Shape(scale,swat*5.4*Math.Tanh(swatX/18),-swat*4.7*Math.Tanh(swatY/18),0);
             if(id==0) volume.Settle(1.85*scale);
             bool grounded=pose!=Pose.Drag && (!m.Dropping || p>.24);
             Bitmap image=Sticker?volume.PaperFinish(id,grounded):volume.Finish();
