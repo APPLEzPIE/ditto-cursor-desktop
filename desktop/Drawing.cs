@@ -160,16 +160,20 @@ namespace DittoDesktop
 
         internal void RaisePet() { pet.Raise(); }
 
+        private Point DisplayPoint(Motion m)
+        {
+            return m.Docked ? m.DisplayCenter(pet.FootOffset()) : m.Center;
+        }
+
         internal void Render(Motion m)
         {
-            Point display=m.Center;
             if (prefs.Sculpted)
             {
                 // Continuous poses while moving; lower the redraw cadence only after settling.
                 int tick=(int)(m.Time*18);
                 if(m.AtRest && m.Animation==Pose.Idle && tick==lastRest && pet.Visible)
                 {
-                    pet.Move(display);
+                    pet.Move(DisplayPoint(m));
                     return;
                 }
                 lastRest=tick;
@@ -178,7 +182,7 @@ namespace DittoDesktop
                 page.TranslateTransform(side3D/2,side3D/2);
                 character.Sticker=prefs.Style==2;
                 character.Draw(page,m,m.ScaleSize,prefs.Effects);
-                pet.Present(display,Math.Max(1,(int)Math.Round(prefs.Opacity*m.Clearance)));
+                pet.Present(DisplayPoint(m),Math.Max(1,(int)Math.Round(prefs.Opacity*m.Clearance)));
                 return;
             }
             bool drag = m.Animation == Pose.Drag;
@@ -194,7 +198,7 @@ namespace DittoDesktop
             if (gesture) angle = 2;
             if (!drag && !m.Dropping && !spin && !copy && !gesture && lastTile == tile && size == lastSize && opacity == lastAlpha && angle == lastAngle && pet.Visible)
             {
-                pet.Move(display);
+                pet.Move(DisplayPoint(m));
                 return;
             }
             lastTile = tile; lastSize = size; lastAlpha = opacity; lastAngle = angle;
@@ -248,7 +252,7 @@ namespace DittoDesktop
                     Spark(g, a, b, n == 0 ? Brushes.Gold : n == 1 ? Brushes.Plum : Brushes.LightSkyBlue, unit);
                 }
             }
-            pet.Present(display, opacity);
+            pet.Present(DisplayPoint(m), opacity);
         }
 
         private void HideItems()

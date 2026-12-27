@@ -372,6 +372,19 @@ namespace DittoDesktop
             }
         }
 
+        private int barTop;
+        private double dock;
+        internal bool Docked { get { return dock > .001; } }
+
+        internal Point DisplayCenter(int feet)
+        {
+            if (!Docked) return Center;
+            int floor = barTop - feet;
+            // A quick trip to the taskbar must not pull a distant pet across the screen.
+            int shift = (int)Math.Round(dock * Math.Min(2 * ScaleSize, floor - Center.Y));
+            return new Point(Center.X, Math.Min(floor, Center.Y + shift));
+        }
+
         internal void Tick(Point p, Rectangle area, double dpi, long now, Rectangle? workArea=null)
         {
             if(action==Pose.Dizzy && now<until)
@@ -395,6 +408,7 @@ namespace DittoDesktop
             }
             ScaleSize = Math.Max(18, (int)Math.Round(options.Size * dpi));
             int radius = (int)Math.Ceiling(ScaleSize * .86);
+            bool bottomBar=workArea.HasValue && workArea.Value.Bottom<area.Bottom;
             // Keep the entire sprite above docked bars, including split bodies
             // and rotating ears. The cursor still travels across the full monitor.
             if(workArea.HasValue)
@@ -440,6 +454,18 @@ namespace DittoDesktop
             double near = Math.Sqrt((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y)) / ScaleSize;
             Clearance = .35 + .65 * Ease((near-.18)/.36);
             Center = new Point(Limit(x, area.Left + radius, area.Right - radius), Limit(y, area.Top + radius, area.Bottom - radius));
+            // Blend the visual contact point without disturbing the spring or cursor trail.
+            if(bottomBar)
+            {
+                barTop=workArea.Value.Bottom;
+                double range=Math.Max(ScaleSize,options.FollowDistance*dpi);
+                double target=Ease(1+(p.Y-barTop+4*dpi)/range);
+                if(action==Pose.Drag || dropped && action==Pose.Tap) target=0;
+                if(reset) dock=target;
+                else dock+=(target-dock)*(1-Math.Exp(-dt*22));
+                if(dock<.001) dock=0;
+            }
+            else dock=0;
             if (action==Pose.Spin) AdvanceRoll(now);
             else if (now>=until) action=Pose.Idle;
             int pointerDX=p.X-prev.X, pointerDY=p.Y-prev.Y;

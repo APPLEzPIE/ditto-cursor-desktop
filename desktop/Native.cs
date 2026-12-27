@@ -13,7 +13,8 @@ namespace DittoDesktop
     {
         internal const int LayerFlags = 0x80000 | 0x20 | 0x80 | 0x08000000 | 0x08;
         private const uint MoveOnly = 0x0010 | 0x0001 | 0x0004 | 0x0200;
-        private IntPtr dc, dib, old;
+        private IntPtr dc, dib, old, pixels;
+        private int? footOffset;
         private Bitmap buffer;
         private Graphics graphics;
         private Point position;
@@ -45,7 +46,6 @@ namespace DittoDesktop
                 ReleaseSurface();
                 BitmapHeader h = new BitmapHeader();
                 h.Size = 40; h.Width = side; h.Height = -side; h.Planes = 1; h.BitCount = 32;
-                IntPtr pixels;
                 dib = CreateDIBSection(dc, ref h, 0, out pixels, IntPtr.Zero, 0);
                 if (dib == IntPtr.Zero) throw new Win32Exception();
                 old = SelectObject(dc, dib);
@@ -55,9 +55,26 @@ namespace DittoDesktop
                 graphics.SmoothingMode = SmoothingMode.None;
                 graphics.PixelOffsetMode = PixelOffsetMode.Half;
             }
+            footOffset = null;
             graphics.ResetTransform();
             graphics.Clear(Color.Transparent);
             return graphics;
+        }
+
+        // Top-down premultiplied BGRA. Ignore the translucent shadow under the feet.
+        internal int FootOffset()
+        {
+            if (footOffset.HasValue) return footOffset.Value;
+            graphics.Flush(FlushIntention.Sync);
+            int side = buffer.Width;
+            for (int y = side - 1; y >= side / 2; --y)
+                for (int i = y * side * 4 + 3, end = (y + 1) * side * 4; i < end; i += 4)
+                    if (Marshal.ReadByte(pixels, i) >= 160)
+                    {
+                        footOffset = y + 1 - side / 2;
+                        return footOffset.Value;
+                    }
+            return 0;
         }
 
         internal void Present(Point center, int opacity)

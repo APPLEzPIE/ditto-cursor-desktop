@@ -1,10 +1,14 @@
 # 百变怪桌面伙伴
 
-双击 `DittoCursor.exe` 就能在 Windows 桌面和普通应用中使用。只需这一个文件，无需安装、联网或管理员权限，也不会添加开机启动项。
+双击 `DittoCursorWorkArea.exe` 就能在 Windows 桌面和普通应用中使用。只需这一个文件，无需安装、联网或管理员权限，默认不开启自启动。
 
 ## 设置
 
 单击任务栏通知区域的百变怪图标。图标可能在向上的小箭头里。再次运行 EXE 也能打开设置。右键图标可以快速变身、还原、暂停或退出。
+
+开启「开机自启动」后，当前用户下次登录 Windows 时会自动启动桌面伙伴。关闭该开关即可移除启动项。手动移动程序前请先关闭，移动后再开启。
+
+鼠标靠近底部任务栏时，角色按脚底轮廓贴近任务栏上沿，不计入透明留白和淡色阴影。离开时恢复正常跟随。
 
 ![桌面版设置面板](panel.png)
 
@@ -36,9 +40,9 @@
 
 ## 运行与构建
 
-使用 Windows 自带的 .NET Framework 4.x 编译器和 WinForms。选项文件位于 `%LOCALAPPDATA%\DittoCursor\options.txt`，只保存设置，不保存鼠标轨迹或按键记录。彻底删除时退出程序，删除 EXE 和该选项文件即可。
+使用 Windows 自带的 .NET Framework 4.x 编译器和 WinForms。选项文件位于 `%LOCALAPPDATA%\DittoCursorWorkArea\options.txt`，只保存设置，不保存鼠标轨迹或按键记录。彻底删除时先关闭开机自启动并退出程序，删除 EXE 和该选项文件即可。
 
-在本目录打开 PowerShell，运行 `./build.ps1 -Test` 可编译、运行检查并在项目根目录的上一级生成 EXE。请先退出正在运行的版本，或用 `-Output` 指定其他位置。加上 `-Regenerate` 可用 Node.js 22 重新导出网页中的形态、动作和音效。
+在本目录打开 PowerShell，运行 `./build.ps1 -Test -Output "$PWD\..\DittoCursorWorkArea.exe"` 可编译、运行检查并在项目根目录生成 EXE。请先退出正在运行的版本，或用 `-Output` 指定其他位置。仓库已包含构建所需的资源。仅在另行提供上游网页的 `dist` 目录时才能使用 `-Regenerate`。
 
 支持 `--settings` 打开面板、`--quit` 退出当前实例和 `--self-test` 运行基础检查。构建测试中可选择设置环境变量 `DITTO_TEST_CURSOR=1`，额外验证隐藏、恢复和快捷键注册，这项测试会瞬时隐藏再恢复系统光标。
 

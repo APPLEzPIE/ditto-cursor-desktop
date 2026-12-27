@@ -9,7 +9,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyVersion("1.0.7.0")]
 
 namespace DittoDesktop
 {
@@ -320,6 +320,37 @@ namespace DittoDesktop
         }
     }
 
+    static class LoginStart
+    {
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        const string Name = "DittoCursorWorkArea";
+        static string Command { get { return "\"" + Application.ExecutablePath + "\" --startup"; } }
+
+        internal static bool Enabled
+        {
+            get
+            {
+                try
+                {
+                    using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey))
+                        return key != null && string.Equals(key.GetValue(Name) as string, Command, StringComparison.OrdinalIgnoreCase);
+                }
+                catch (System.Security.SecurityException) { return false; }
+                catch (UnauthorizedAccessException) { return false; }
+                catch (IOException) { return false; }
+            }
+        }
+
+        internal static void Set(bool enabled)
+        {
+            using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (enabled) key.SetValue(Name, Command);
+                else if (Enabled) key.DeleteValue(Name, false);
+            }
+        }
+    }
+
     static class App
     {
         [STAThread]
@@ -335,7 +366,7 @@ namespace DittoDesktop
             using (EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DittoCursor.Quit.87B51"))
             {
                 if (cmd == "--quit") { if (!owner) quit.Set(); return 0; }
-                if (!owner) { show.Set(); return 0; }
+                if (!owner) { if(cmd!="--startup") show.Set(); return 0; }
                 try
                 {
                     using (Companion companion = new Companion(show, quit, cmd == "--settings", cmd == "--dot"))

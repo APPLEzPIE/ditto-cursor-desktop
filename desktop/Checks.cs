@@ -154,6 +154,12 @@ namespace DittoDesktop
                                 throw new InvalidOperationException("taskbar overlaps animation");
                         }
                     }
+                    Motion resting=new Motion(new Options {Size=petSize});
+                    resting.Tick(new Point(400,700),screen,1.5,0,work);
+                    int feet=petSize/2;
+                    Check(resting.DisplayCenter(feet).Y+feet==work.Bottom,"feet meet taskbar at "+petSize);
+                    resting.Tick(new Point(400,300),screen,1.5,500,work);
+                    Check(resting.DisplayCenter(feet)==resting.Center,"no docking away from taskbar");
                     Check(true,"taskbar clearance for follow, split, roll and drag at "+petSize);
                 }
                 Motion edgeDrag=new Motion(new Options());
@@ -391,6 +397,10 @@ namespace DittoDesktop
                     {
                         panel.RefreshState();
                         Check(panel.Controls.Count >= 27, "settings and form buttons");
+                        bool startupFound=false;
+                        foreach(Control c in panel.Controls)
+                            if(c.Text=="开机自启动") startupFound=panel.ClientRectangle.Contains(c.Bounds);
+                        Check(startupFound,"login startup switch is inside settings");
 #if TEST
                         using (Bitmap b = new Bitmap(panel.Width,panel.Height))
                         {
@@ -462,6 +472,11 @@ namespace DittoDesktop
                         }
 #endif
                         surface.Hide();
+                        Graphics sample=surface.Begin(91);
+                        sample.FillRectangle(Brushes.Black,18,25,40,39);
+                        using(var shadow=new SolidBrush(Color.FromArgb(64,0,0,0)))
+                            sample.FillRectangle(shadow,18,64,40,8);
+                        Check(surface.FootOffset()==19,"contact excludes translucent floor shadow");
                         Check(shown && !hit && !focused, "real layered window hit testing and focus preservation");
                     }
                     using (DesktopArt art = new DesktopArt(assets, prefs))

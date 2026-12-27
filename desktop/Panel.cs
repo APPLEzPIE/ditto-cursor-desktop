@@ -9,7 +9,7 @@ namespace DittoDesktop
     // A tray flyout. Only OpenAt shows or activates it.
     internal sealed class PetPanel : Form
     {
-        private const int PanelWidth = 410, PanelHeight = 708;
+        private const int PanelWidth = 410, PanelHeight = 744;
         private static readonly string[] Names = {
             "百变怪", "皮卡丘", "妙蛙种子", "小火龙", "杰尼龟", "伊布", "胖丁", "耿鬼", "卡比兽", "月亮伊布"
         };
@@ -89,8 +89,17 @@ namespace DittoDesktop
             Toggle(218, 544, "星光特效", () => options.Effects, v => options.Effects = v);
             Toggle(18, 580, "黑点光标", () => options.HideCursor, v => options.HideCursor = v);
             Toggle(218, 580, "白色描边", () => options.ShowPin, v => options.ShowPin = v);
-            this.pause = Add(Kind.Primary, "暂停跟随", 18, 650, 231, 40, null, pause);
-            Add(Kind.Exit, "退出程序", 259, 650, 133, 40, null, quit);
+            Add(Kind.Switch, "开机自启动", 18, 616, 174, 32, () => LoginStart.Enabled, delegate {
+                try { LoginStart.Set(!LoginStart.Enabled); }
+                catch (Exception error)
+                {
+                    MessageBox.Show(this, "无法更改开机自启动设置。\n" + error.Message, "Ditto Cursor",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                RefreshState();
+            });
+            this.pause = Add(Kind.Primary, "暂停跟随", 18, 686, 231, 40, null, pause);
+            Add(Kind.Exit, "退出程序", 259, 686, 133, 40, null, quit);
             Add(Kind.Dismiss, "关闭设置", 360, 13, 32, 32, null, Hide);
             Reflow(1);
             ResumeLayout();
@@ -335,7 +344,7 @@ namespace DittoDesktop
             Write(g, "跟随速度", bodyFont, Box(20, 366, 76, 34), Ink, false);
             Write(g, "跟随距离", bodyFont, Box(20, 409, 76, 34), Ink, false);
             Write(g, "黑点直径", bodyFont, Box(20, 452, 76, 34), Ink, false);
-            Write(g, "按 Ctrl + Alt + F8 恢复系统光标", smallFont, Box(20, 614, 372, 23), Quiet, true);
+            Write(g, "按 Ctrl + Alt + F8 恢复系统光标", smallFont, Box(20, 650, 372, 23), Quiet, true);
         }
 
         // Native Button supplies tab navigation, keyboard activation and accessibility.
