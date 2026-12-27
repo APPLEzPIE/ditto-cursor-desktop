@@ -171,36 +171,39 @@ namespace DittoDesktop
             double cat = Walk * Math.Sin(Beat - .22);
             double roll = .51 * cat;
             double headY = 19.76 + .28 * Math.Sin(Time * 2.31) - .52 * Walk * Math.Cos(Beat * 2) - 1.96 * Curl;
-            double back = stand * (4.65 + .8 * Run);
-            double chest = stand * (3.7 + .65 * Run);
+            double stretchBack = SpineExtension();
+            double gather = Math.Max(0, -stretchBack);
+            double back = stand * (3.76 + .38 * Run) + 1.36 * stretchBack;
+            double chest = stand * (3.04 + .32 * Run) + 1.06 * stretchBack;
             double headZ = 3.34 + Run * 1.54 + Curl * 2.3 + chest;
-            Ball(coat, roll, 8.63, -2.9 - .38 * back, 7.84, 7.61 - 1.38 * stand, 9.47 + back, 1.83);
+            Ball(coat, roll, 8.63 + 1.32 * gather - .32 * stretchBack, -2.9 - .38 * back, 7.84, 7.61 - 1.38 * stand, 9.47 + back, 1.83);
             Limb(coat, roll, 8.8, 1 + chest, 6.34, 0, 15.75, headZ - 1.3, 5.99, 1.65);
 
             // The large plume curves independently from its root as the hips turn.
             double wag = 1.39 * Math.Sin(Time * 2.76) + 1.66 * cat - Turn * 2.15;
             double swish = 2.39 * Math.Sin(Time * 2.76 - .87) + .9 * Flop;
             double tx = 10.17 + wag * .32 - Run * 3;
-            double ty = 11.43 + stand * 1.6 + swish * .27 + 1.73 * Lift;
-            double tz = -9.96 - Run * 3.9 - 1.65 * back;
+            double tail = SpineExtension(.66);
+            double ty = 11.43 + stand * 1.6 + swish * .27 + 1.73 * Lift - 1.15 * tail;
+            double tz = -9.96 - Run * 3.9 - 1.65 * back + 1.5 * (stretchBack - tail);
             Limb(coat, 2.27,7.6,-8-back,2.36, tx,ty,tz,3.78, 1.37);
             Limb(coat, tx,ty,tz,3.78, tx+2.1,ty+1.65,tz-.6,3.91);
             Limb(gold, tx+2.1,ty+1.65,tz-.6,3.83, tx+4.76,ty+4.2,tz-1.5,3.12, .44);
             Limb(coat, tx+4.76,ty+4.2,tz-1.5,3.24, 18.41+wag*.48-Run*5,
-                20.92+swish+Lift*1.61-6*Curl, tz-2.6-Run*3.22, .44);
+                20.92+swish+Lift*1.61-6*Curl-1.6*tail, tz-2.6-Run*3.22, .44);
             for (int s = -1; s <= 1; s += 2)
             {
                 double front = PawPhase(s, false), rear = PawPhase(s, true);
                 double up = Math.Max(0, Math.Cos(front));
                 double rearUp = Math.Max(0, Math.Cos(rear));
                 double drive = Walk * Math.Sin(front);
-                double stride = 3.95 + 1.95 * Run;
+                double stride = 3.95 + 1.95 * Run - 1.05 * gather;
                 double hipX = s * (6.59 - Walk * 1.27) + roll;
                 double ankleZ = -2.7 + Walk * Math.Sin(rear) * stride - stand * 4.35 - back;
                 double ankleY = 1.89 - rise + rearUp * rearUp * Walk * (3.2 + .6 * Run);
                 Ball(coat, hipX, 6.16, -3.31 - back - stand, 3.89, 4.47, 4.31, 1.16);
                 double hock = -4.13 - back - stand * (4.1 - Math.Sin(rear) * 1.9);
-                double joint = 6.28 - stand * (4.15 - rearUp * 1.7);
+                double joint = 6.28 - stand * (4.15 - rearUp * 1.7 - .8 * gather);
                 if (stand > 0)
                     Limb(coat, hipX,6.28,-4.13-back-stand,2.62, hipX,joint,hock,2.62 - .72 * stand);
                 Limb(coat, hipX,joint,hock,2.62 - .72 * stand, hipX,ankleY,ankleZ,1.87);
