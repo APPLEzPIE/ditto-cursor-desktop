@@ -181,6 +181,36 @@ namespace DittoDesktop
                     lastCadence=turns;
                 }
 
+                using(var sleeper=new Rig())
+                using(var sheet=new Bitmap(128,128))
+                using(var canvas=Graphics.FromImage(sheet))
+                {
+                    canvas.TranslateTransform(64,64);
+                    foreach(int species in new[]{1,3,4,6,7,8})
+                    {
+                        var lying=new Motion(new Options{FormIndex=species});
+                        lying.Yaw=lying.HeadYaw=-.47;
+                        lying.Curl=1;
+                        canvas.Clear(Color.Transparent);
+                        sleeper.Draw(canvas,lying,72,false);
+                        // Read the face ink and opaque silhouette, excluding the soft shadow.
+                        int low=0, count=0;
+                        double sumX=0, sumY=0, sumXY=0;
+                        for(int y0=0;y0<128;y0++) for(int x0=0;x0<128;x0++)
+                        {
+                            Color c=sheet.GetPixel(x0,y0);
+                            if(c.A<175) continue;
+                            low=Math.Max(low,y0);
+                            if(c.R>55 || c.G>50 || c.B>60) continue;
+                            count++; sumX+=x0; sumY+=y0; sumXY+=x0*y0;
+                        }
+                        bool round=species==6 || species==7;
+                        Check(count>4 && (round ? Math.Abs(sumXY/count-sumX*sumY/(count*count))>8 :
+                            sumX/count<56),"sleeping face rests sideways, form "+species);
+                        Check(low>=92 && low<=101,"sleeping body stays grounded, form "+species);
+                    }
+                }
+
                 Motion doze=new Motion(new Options());
                 for(int t=0;t<=13900;t+=20)
                     doze.Tick(new Point(dot.X+(t>600 ? t%40==0 ? 1 : -1 : 0),dot.Y),screen,1,t);
@@ -633,6 +663,20 @@ namespace DittoDesktop
                         prefs.Style=0;
                         m.Tick(center,area,1,37100); art.Render(m); art.Hide();
                         Check(!prefs.Sculpted,"legacy pixel style");
+                        foreach(int species in new[]{1,3,4,6,7,8})
+                        {
+                            prefs.FormIndex=species;
+                            var small=new Motion(prefs);
+                            prefs.Size=26;
+                            for(int t=0;t<=14400;t+=40) small.Tick(center,area,1,t);
+                            foreach(int style in new[]{0,1,2})
+                            {
+                                prefs.Style=style;
+                                art.Render(small);
+                                art.Hide();
+                            }
+                            Check(small.Animation==Pose.Sleep && small.ScaleSize==26,"small sleep render in all styles, form "+species);
+                        }
                     }
                 }
                 return 0;

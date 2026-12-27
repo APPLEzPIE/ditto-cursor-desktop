@@ -17,7 +17,7 @@ namespace DittoDesktop
         {
             const int grape = 0x9372db;
             double wave = Math.Sin(2.32 * Time);
-            double hover = .65 + wave * .52 + Walk * (.7 - .64 * Math.Cos(2 * Beat));
+            double hover = (1-sideRest)*(.65 + wave * .52) + Walk * (.7 - .64 * Math.Cos(2 * Beat));
             double hip = 1.25 * Walk * Math.Cos(Beat) - 1.1 * Turn;
             double y = 14.4 + hover;
             double z = .45 + 1.15 * Run;
@@ -42,6 +42,8 @@ namespace DittoDesktop
                 double tuck = Walk * Math.Max(0, s * Math.Cos(Beat));
                 double fx = 6.1 * s + hip, fy = 2.05 - rise + .42 * hover + tuck * (2.95 + Run);
                 double fz = 1.7 + step * (4.6 + 1.9 * Run) + Lift * 3.7;
+                fy+=2.2*sideRest;
+                fz+=7.6*sideRest;
                 Limb(grape, 5.5 * s + hip, y - 7.6, -.52, 3.55, fx, fy, fz, 2.08, 1.4);
                 Ball(grape, fx, fy, fz, 3.4, 2.0, 3.5);
                 for (int j = -1; j <= 1; ++j)
@@ -54,6 +56,9 @@ namespace DittoDesktop
                 double my = y - 2.5 + reach * 10.6 + Run * 3 + Flop * 1.2 +
                     .86 * s * Math.Sin(2.32 * Time - .45) - step * 1.45;
                 double mz = 3.4 - step * 4 - 7.4 * Run + 3.4 * reach + 4.5 * Curl;
+                mx-=s*3.4*sideRest;
+                my+=2.1*sideRest;
+                mz+=3.7*sideRest;
                 Limb(grape, 9.6 * s, y + .4, 1, 3.85,
                     mx - .55 * s, my + 1.08 - reach * 2, mz - .9, 2.75, 1.42);
                 Ball(grape, mx, my, mz, 2.8, 2.75, 2.62);
@@ -89,6 +94,7 @@ namespace DittoDesktop
             double shift = -Walk * Math.Cos(Beat + .18) * (1.75 - .65 * Run);
             double sag = .31 * Spring + .45 * Walk * Math.Cos(Beat * 2 - .68);
             double breath = slow * .34 - sag;
+            breath+=.60*supine*Math.Sin(Time*1.92);
             Ball(blue, shift, 12.42 + sag * .69, -.85, 14.7, 12.12 + .26 * sag, 11.8, 2.7);
             Ball(cream, shift, 13.2 + breath, 5.45 + .42 * breath, 11.55, 9.65, 7.33, 1.5);
 
@@ -99,9 +105,11 @@ namespace DittoDesktop
                 double fx = s * (10.8 - stand * 3.85 - Curl * .8) + .61 * shift;
                 double fy = 4.65 - rise - stand + lift * (3.55 + Run * 1.85) + Lift * 1.65;
                 double fz = 8.2 - stand * 6.7 + kick * (4.85 + Run * 2.1);
+                fy-=5.7*supine;
+                fz-=6.7*supine;
                 Limb(blue, s * 8.4 + shift, 7.4, 1.6, 5, fx, fy, fz - 1.5, 4.3, 1.35);
                 // Rotate the whole foot, including its pad and claws, around the ankle.
-                double angle = stand * (PI * .5 - .32 * lift);
+                double angle = stand * (PI * .5 - .32 * lift)+1.25*supine;
                 Vec pivot = Project(fx, fy, fz);
                 oy = baseY * Math.Cos(angle) + baseZ * Math.Sin(angle);
                 oz = baseZ * Math.Cos(angle) - baseY * Math.Sin(angle);
@@ -123,6 +131,9 @@ namespace DittoDesktop
                 double my = shoulder + 2.64 - stand * 7.8 + slow * .71 + Lift * 5.14 - Curl * 5.77 -
                     swing * 2.15 + s * Flop * .86;
                 double mz = 1.15 + 2.22 * Lift + 8.4 * Curl - (5.6 + 2 * Run) * swing;
+                mx-=s*.9*supine;
+                my-=1.1*supine;
+                mz+=(1.6+.5*breath)*supine;
                 Limb(blue, shift + s * 10.85, shoulder - 3, -.15, 4.64, mx, my, mz, 3.88, 1.57);
                 for (int j = -1; j <= 1; j++)
                     Limb(bone, mx + s * (1.2 + 1.65 * j), my + (2.62 - j) * (1 - 2 * stand), mz + .2, .78,
@@ -131,7 +142,9 @@ namespace DittoDesktop
 
             double headY = 24.5 + .52 * sag + .3 * slow - Curl * 1.3;
             double headZ = 1.56 + Curl * 1.68 - Run * .61;
-            Head(headY - 3, headZ);
+            headY+=5.45*supine;
+            headZ-=7.9*supine;
+            Head(headY - 3+3*supine, headZ);
             Ball(blue, 0, headY, headZ, 10.61, 9.57, 9.15, 2.68);
             Ball(cream, 0, headY - .91, headZ + 5.93, 8.33, 4.67, 4.26, 1.67);
             for (int s = -1; s <= 1; s += 2)

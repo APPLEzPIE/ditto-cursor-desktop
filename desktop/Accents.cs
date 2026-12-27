@@ -60,6 +60,9 @@ namespace DittoDesktop
                 for(int i=0;i<2;i++)
                 {
                     double t=(p*.56+.5*i)%1; float a=(float)(2+3*t),x=(float)(9+6*t+Math.Sin(4*t)),y=(float)(-1-16*t);
+                    float lying=(float)(prone+sideRest+supine);
+                    x-=lying*10;
+                    y-=lying*15;
                     using(Pen pen=new Pen(Color.FromArgb((int)(245*Math.Sin(t*PI)),Sticker?Color.FromArgb(37,35,34):Color.FromArgb(101,73,148)),Sticker?.91f:1.25f))
                     {
                         pen.LineJoin=LineJoin.Round;

@@ -197,6 +197,9 @@ namespace DittoDesktop
             bool drag = m.Animation == Pose.Drag;
             bool spin = m.Animation == Pose.Spin;
             bool copy = m.Animation == Pose.Copy;
+            int form=m.RenderForm;
+            bool bipedNap=(form==1 || form==3 || form==4 || form==6 || form==7 || form==8) &&
+                (m.Animation==Pose.Sleep || (m.Animation==Pose.Idle && m.Curl>.04));
             int row = 12 * m.RenderForm + (int)m.Animation;
             int tile = row * 24 + m.Frame;
             int angle = 0;
@@ -205,6 +208,7 @@ namespace DittoDesktop
             bool gesture = m.Air>.01 || Math.Abs(m.Squish)>.01 || m.Animation==Pose.Idle &&
                 Math.Abs(m.IdleLean)+Math.Abs(m.IdleHop)+Math.Abs(m.IdleStretch)+m.Yawn>.01;
             if (gesture) angle = 2;
+            if (bipedNap) angle = 3;
             if (!drag && !m.Dropping && !spin && !copy && !gesture && lastTile == tile && size == lastSize && opacity == lastAlpha && angle == lastAngle && pet.Visible)
             {
                 pet.Move(DisplayPoint(m));
@@ -229,7 +233,7 @@ namespace DittoDesktop
                 g.ScaleTransform(1,(float)(1-.13*m.Tuck));
             }
             int half = (int)Math.Round(32 * scale);
-            if (copy || drag || m.Dropping)
+            if (copy || drag || m.Dropping || bipedNap)
             {
                 // Quantize the procedural animation to the sprite grid.
                 using(Graphics pixel=Graphics.FromImage(pixelRoll))

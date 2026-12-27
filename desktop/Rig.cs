@@ -15,7 +15,7 @@ namespace DittoDesktop
         private double stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
-        private double tuckHead, twitch, alert;
+        private double tuckHead, twitch, alert, prone, supine, sideRest;
         private double yaw, headAngle, pitch, roll, stretch, widen, squash, bob, jump, flatten;
         private double yawn, shrink, p, gaze, expression, wink;
         private int id;
@@ -43,12 +43,26 @@ namespace DittoDesktop
         private void Body(){ox=baseX;oy=baseY;oz=baseZ;origin=root;}
         private void Head(double pivotY,double pivotZ=0)
         {
-            double a=headAngle, c=Math.Cos(a),s=Math.Sin(a);
+            double lie=prone+supine;
+            double a=headAngle*(1-lie), c=Math.Cos(a),s=Math.Sin(a);
             double look=gaze-.36*(pose==Pose.Spin ? pitch-2*PI*p : pitch);
+            // Keep the cheek facing out while the torso settles on its belly or back.
+            look+=(.06*prone-.34*supine-pitch-look)*lie;
             ox=baseX*c-baseZ*s;
             Vec front=baseX*s+baseZ*c;
             oy=baseY*Math.Cos(look)+front*Math.Sin(look);
             oz=front*Math.Cos(look)-baseY*Math.Sin(look);
+            if(lie>0)
+            {
+                double turn=.81*prone-1.57*supine;
+                Vec right=ox;
+                ox=right*Math.Cos(turn)-oz*Math.Sin(turn);
+                oz=right*Math.Sin(turn)+oz*Math.Cos(turn);
+                double tilt=-.29*prone-.53*supine;
+                right=ox;
+                ox=right*Math.Cos(tilt)+oy*Math.Sin(tilt);
+                oy=oy*Math.Cos(tilt)-right*Math.Sin(tilt);
+            }
             origin=root+(baseY-oy)*pivotY+(baseZ-oz)*pivotZ;
         }
         private Vec Project(double x,double y,double z) {return origin+ox*x+oy*y+oz*z;}
@@ -212,6 +226,7 @@ namespace DittoDesktop
             // Place feet on the ground while standing and rotate through the centre during a roll.
             double anchor=14.6-dy-jump-bob-15*stretch*scale;
             if(pose==Pose.Drag) anchor+=15*(stretch-1);
+            anchor+=prone*(id==1 ? 2.7 : 3.1)+supine*1.7-sideRest*.95;
             root=new Vec(dx,anchor,0)-baseY*(15-rise);
             Body();
             if(id==0) Ditto();
@@ -282,6 +297,22 @@ namespace DittoDesktop
             headAngle-=.27*tuckHead;
             gaze+=(fox?.12:.18)*tuckHead-.13*alert;
             squash+=.13*alert;
+            // Fold the limbs first, then lower the shoulder line. Reverse on waking.
+            double settle=Ease((Curl-.06)/.90);
+            prone=(id==1 || id==3 || id==4) ? settle : 0;
+            supine=id==8 ? settle : 0;
+            sideRest=(id==6 || id==7) ? settle : 0;
+            double lie=prone+supine;
+            if(lie+sideRest>0)
+            {
+                squash+=(.01+.018*breath-squash)*lie;
+                squash+=(-.09+.025*breath-squash)*sideRest;
+                yaw+=(prone*(-1.28-yaw)+supine*(1.34-yaw)+sideRest*(-.16-yaw));
+                pitch+=prone*(1.30-pitch)+supine*(-1.42-pitch)+sideRest*(-.19-pitch);
+                roll+=lie*(0-roll)+sideRest*((id==6 ? -1.17 : -1.03)-roll);
+                headAngle*=1-sideRest;
+                gaze-=sideRest*.22;
+            }
             yawn=pose==Pose.Idle ? Clamp(m.Yawn) : 0;
             if (pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right)
             {
