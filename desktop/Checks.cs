@@ -90,6 +90,21 @@ namespace DittoDesktop
                 Check(!guard.Update(monitor,desktop,new Point(1512,1400),1.5,600),"ordinary popup region keeps dot");
                 Check(SpriteLayer.IsStartHost("StartMenuExperienceHost") && SpriteLayer.IsStartHost("SearchHost"),"Start and Search use system cursor");
                 Check(!SpriteLayer.IsStartHost("TextInputHost") && !SpriteLayer.IsStartHost("explorer"),"IME and desktop keep dot");
+                var latest=Updates.Parse("{\"tag_name\":\"v1.0.10\",\"assets\":[]}");
+                Check(latest.Version > new Version(1,0,9),"numeric update version comparison");
+                Check(Updates.Parse("{\"tag_name\":\"v"+Updates.Current+"\",\"assets\":[]}").Version==Updates.Current,
+                    "current release is not an upgrade");
+                bool rejected=false;
+                try { latest.Verify(new System.IO.MemoryStream()); }
+                catch(System.IO.InvalidDataException) { rejected=true; }
+                Check(rejected,"missing installer digest blocks launch");
+                var sampleRelease=Updates.Parse("{\"tag_name\":\"v1.2.3\",\"assets\":[{\"name\":\"DittoCursor-1.2.3-Setup.exe\","+
+                    "\"digest\":\"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}]}");
+                sampleRelease.Verify(new System.IO.MemoryStream());
+                rejected=false;
+                try { sampleRelease.Verify(new System.IO.MemoryStream(new byte[] {1})); }
+                catch(System.IO.InvalidDataException) { rejected=true; }
+                Check(rejected,"modified installer fails digest verification");
                 Motion steps=new Motion(new Options());
                 for(int i=0;i<=100;i++) steps.Tick(new Point(300+i,300),screen,1,i*16);
                 Check(steps.Walk>.6 && steps.Run<.05 && Math.Sin(steps.Yaw)>.75,"small steps at 62 pixels per second");
@@ -400,6 +415,10 @@ namespace DittoDesktop
                         bool startupFound=false;
                         foreach(Control c in panel.Controls)
                             if(c.Text=="开机自启动") startupFound=panel.ClientRectangle.Contains(c.Bounds);
+                        bool updateFound=false;
+                        foreach(Control c in panel.Controls)
+                            if(c.Text=="检查更新") updateFound=panel.ClientRectangle.Contains(c.Bounds);
+                        Check(updateFound,"update button inside settings");
                         Check(startupFound,"login startup switch is inside settings");
 #if TEST
                         using (Bitmap b = new Bitmap(panel.Width,panel.Height))

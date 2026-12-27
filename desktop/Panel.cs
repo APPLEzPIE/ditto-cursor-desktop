@@ -32,6 +32,9 @@ namespace DittoDesktop
         private bool positioning;
         private Point anchor;
 
+        private readonly Chip update;
+        private readonly Action exitAfterUpdate;
+        private bool updating;
         private enum Kind { Form, Choice, Switch, Dismiss, Primary, Exit }
 
         internal PetPanel(Options options, Bitmap atlas, Action apply, Action<int> choose, Action pause, Action quit)
@@ -98,6 +101,8 @@ namespace DittoDesktop
                 }
                 RefreshState();
             });
+            exitAfterUpdate = quit;
+            update = Add(Kind.Choice, "检查更新", 218, 616, 174, 32, null, CheckUpdates);
             this.pause = Add(Kind.Primary, "暂停跟随", 18, 686, 231, 40, null, pause);
             Add(Kind.Exit, "退出程序", 259, 686, 133, 40, null, quit);
             Add(Kind.Dismiss, "关闭设置", 360, 13, 32, 32, null, Hide);
@@ -129,6 +134,55 @@ namespace DittoDesktop
         private void Toggle(int x, int y, string name, Func<bool> read, Action<bool> set)
         {
             Add(Kind.Switch, name, x, y, 174, 32, read, delegate { set(!read()); apply(); });
+        }
+
+        internal async void CheckUpdates()
+        {
+            if (updating) return;
+            updating = true;
+            update.Enabled = false;
+            update.Text = "正在检查…";
+            string title = "Ditto Cursor  v" + Updates.Current;
+            try
+            {
+                var release = await System.Threading.Tasks.Task.Run(() => Updates.Latest());
+                if (IsDisposed) return;
+                if (release.Version <= Updates.Current)
+                {
+                    MessageBox.Show(this, "当前已是最新版本。", title);
+                    return;
+                }
+                if (MessageBox.Show(this, "发现新版本 v" + release.Version + "，是否下载安装包？",
+                    title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                update.Text = "正在下载…";
+                string path = await System.Threading.Tasks.Task.Run(() => release.Download());
+                if (IsDisposed) return;
+                if (MessageBox.Show(this, "安装包已校验。是否退出桌面伙伴并启动安装向导？\n\n" + path,
+                    title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                using (var installer = System.IO.File.OpenRead(path))
+                {
+                    release.Verify(installer);
+                    System.Diagnostics.Process.Start(path, "/D=" + Application.StartupPath);
+                }
+                exitAfterUpdate();
+            }
+            catch (Exception error)
+            {
+                if (IsDisposed) return;
+                string reason = error is System.IO.InvalidDataException ? "安装包校验失败，已停止更新。" :
+                    "无法完成更新。请检查网络或稍后重试。";
+                if (MessageBox.Show(this, reason + "\n是否在浏览器中打开 GitHub 发布页？",
+                    title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                {
+                    try { System.Diagnostics.Process.Start(Updates.Page); }
+                    catch (System.ComponentModel.Win32Exception) { MessageBox.Show(this, Updates.Page, title); }
+                }
+            }
+            finally
+            {
+                updating = false;
+                if (!IsDisposed) { update.Text = "检查更新"; update.Enabled = true; }
+            }
         }
 
         internal void RefreshState()
@@ -258,7 +312,7 @@ namespace DittoDesktop
             animate.Stop();
             previewing=null;
             base.OnDeactivate(e);
-            if (!Disposing && !IsDisposed && Visible) Hide();
+            if (!updating && !Disposing && !IsDisposed && Visible) Hide();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

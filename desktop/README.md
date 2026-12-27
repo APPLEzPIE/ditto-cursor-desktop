@@ -1,6 +1,10 @@
 # 百变怪桌面伙伴
 
-双击 `DittoCursorWorkArea.exe` 就能在 Windows 桌面和普通应用中使用。只需这一个文件，无需安装、联网或管理员权限，默认不开启自启动。
+双击 `DittoCursorWorkArea.exe` 就能在 Windows 桌面和普通应用中使用。只需这一个文件，日常跟随无需安装、联网或管理员权限，默认不开启自启动。
+
+## 在线更新
+
+在设置或托盘右键菜单点击「检查更新」。程序仅在点击后访问 GitHub Releases，不需要登录。发现更高版本时，确认后下载安装包，并比对 GitHub 发布资源的 SHA-256 摘要。校验通过后再次确认，当前程序退出并打开安装向导。安装到原目录即可保留原来的启动路径。无法连接时可从[发布页](https://github.com/APPLEzPIE/ditto-cursor-desktop/releases/latest)手动下载。
 
 ## 设置
 

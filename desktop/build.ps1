@@ -16,7 +16,7 @@ try {
     }
     $common = @('/nologo','/codepage:65001','/optimize+','/platform:anycpu','/warn:4','/warnaserror+',
         '/langversion:5','/win32manifest:app.manifest','/win32icon:assets\paper.ico',
-        '/reference:System.Drawing.dll','/reference:System.Windows.Forms.dll',
+        '/reference:System.Web.Extensions.dll','/reference:System.Drawing.dll','/reference:System.Windows.Forms.dll',
         '/resource:assets\previews.png,previews.png','/resource:assets\toys.png,toys.png',
         '/resource:assets\paper.ico,ditto.ico')
     foreach ($number in 0..9) {
@@ -25,7 +25,7 @@ try {
     foreach ($sound in (Get-ChildItem -LiteralPath 'assets\sounds' -Filter '*.wav' | Sort-Object Name)) {
         $common += '/resource:assets\sounds\' + $sound.Name + ',' + $sound.Name
     }
-    $sources = @('App.cs','Drawing.cs','Motion.cs','Native.cs','Panel.cs','CursorMode.cs','Checks.cs')
+    $sources = @('App.cs','Updates.cs','Drawing.cs','Motion.cs','Native.cs','Panel.cs','CursorMode.cs','Checks.cs')
     $sources += @('Dynamics.cs','Rig.cs','Volume.cs','Paper.cs','PaperItems.cs','Accents.cs','ModelsA.cs','ModelsB.cs','ModelsC.cs')
     if ($Test) {
         New-Item -ItemType Directory -Path 'obj' -Force | Out-Null

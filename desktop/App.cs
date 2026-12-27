@@ -9,7 +9,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.0.9.0")]
+[assembly: AssemblyVersion("1.0.10.0")]
 
 namespace DittoDesktop
 {
@@ -144,6 +144,7 @@ namespace DittoDesktop
             pauseEntry = new ToolStripMenuItem("暂停跟随", null, delegate { Pause(); });
             menu.Items.Add(pauseEntry);
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("检查更新…", null, delegate { OpenPanel(); panel.CheckUpdates(); });
             menu.Items.Add("退出程序", null, delegate { ExitThread(); });
             tray = new NotifyIcon { Icon = assets.TrayIcon, ContextMenuStrip = menu, Text = "百变怪桌面伙伴" };
             tray.MouseClick += delegate(object sender, MouseEventArgs e)
