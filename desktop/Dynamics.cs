@@ -68,11 +68,18 @@ namespace DittoDesktop
             Phase = action==Pose.Spin ? rollTurns-Math.Floor(rollTurns) : until == long.MaxValue ? Math.Max(0,now-actionStart)*.001 : Clamp((double)(now-actionStart)/Math.Max(1,until-actionStart),0,1);
             if (reset)
             {
+                LookX=LookY=lookVX=lookVY=0;
                 Yaw = HeadYaw = -.18; heading = 0;
                 yawV=headV=walkV=runV=pitchV=springV=turnV=flopV=curlV=0;
                 Walk=Run=Pitch=Spring=Turn=Flop=Curl=envelope=oldSpeed=oldElevation=inputX=inputY=0;
             }
 
+            bool play=watching && action==Pose.Idle && !Down;
+            if(watching) dx=dy=0;
+            double focus=play ? interest*(1-Ease((now-lastMove-350)/1100.0)) : 0;
+            double radius=Math.Max(14,options.FollowDistance)*dpi;
+            SpringStep(ref LookX,ref lookVX,focus*Clamp((p.X-x)/radius,-1,1),dt,17,.94);
+            SpringStep(ref LookY,ref lookVY,focus*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
             double follow=1-Math.Exp(-dt*19);
             inputX+=(dx/Math.Max(dt,.006)/dpi-inputX)*follow;
             inputY+=(dy/Math.Max(dt,.006)/dpi-inputY)*follow;
@@ -125,7 +132,8 @@ namespace DittoDesktop
             double bend=Clamp(Angle(travelYaw-heading),-.95,.95);
             double align=envelope*Ease((bodySpeed-30)/110)*(1-chase);
             double delta = action==Pose.Spin ? Angle(requested-Yaw) : Clamp(Angle(requested-Yaw+.68*align*bend),-1.12,1.12);
-            double headDelta = Angle(requested-HeadYaw);
+            double headDelta = Angle(requested+.78*LookX-HeadYaw);
+            if(play) delta=Clamp(delta+.21*LookX,-1.12,1.12);
             if (Math.Abs(headDelta)>2.65 && headDelta*delta<0) headDelta += 2*Math.PI*Math.Sign(delta);
             SpringStep(ref HeadYaw,ref headV,HeadYaw+headDelta,dt,active?26:13,.79);
             SpringStep(ref Yaw,ref yawV,Yaw+delta,dt,active?(action==Pose.Spin?17:16):10,action==Pose.Spin?.77:.86);

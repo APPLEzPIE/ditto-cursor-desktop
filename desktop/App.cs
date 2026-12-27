@@ -9,7 +9,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.0.12.0")]
+[assembly: AssemblyVersion("1.0.13.0")]
 
 namespace DittoDesktop
 {
@@ -116,7 +116,7 @@ namespace DittoDesktop
         double dpi = 1;
         long nextCheck, nextScreenCheck, lastPress, lastSound;
         int previousButtons;
-        bool suspended, soundWasOn;
+        bool suspended, soundWasOn, fullScreen;
         readonly string[] names = { "百变怪", "皮卡丘", "妙蛙种子", "小火龙", "杰尼龟", "伊布", "胖丁", "耿鬼", "卡比兽", "月亮伊布" };
 
         internal Companion(EventWaitHandle show, EventWaitHandle quit, bool openPanel, bool dot)
@@ -215,7 +215,7 @@ namespace DittoDesktop
         {
             prefs.Paused = !prefs.Paused;
             if (prefs.Paused) cursor.Stop();
-            input.Listen(!prefs.Paused);
+            input.Listen(!prefs.Paused && !fullScreen);
             motion.Reset(clock.ElapsedMilliseconds);
             if (prefs.Paused) { art.Hide(); assets.Silence(); }
             ticker.Interval = prefs.Paused ? 160 : 15;
@@ -240,7 +240,7 @@ namespace DittoDesktop
 
         private void Buttons(int flags, int delta, Point p)
         {
-            if (prefs.Paused || suspended || OverControls(p)) return;
+            if (prefs.Paused || fullScreen || suspended || OverControls(p)) return;
             long now = clock.ElapsedMilliseconds;
             if ((flags & 1) != 0) lastPress = now;
             if ((flags & 12)!=0) nextRaise=now;
@@ -256,7 +256,24 @@ namespace DittoDesktop
                 nextCheck = now + 140;
                 if (quitRequest.WaitOne(0)) { ExitThread(); return; }
                 if (showRequest.WaitOne(0)) OpenPanel();
+                bool covered=SpriteLayer.FullScreenActive();
+                if (covered != fullScreen)
+                {
+                    fullScreen=covered;
+                    input.Listen(!covered && !prefs.Paused);
+                    motion.Reset(now);
+                    previousButtons=MouseSource.MouseButtons();
+                    preview=new PreviewGuard();
+                    nextScreenCheck=0;
+                    if (covered)
+                    {
+                        art.Hide();
+                        assets.Silence();
+                        cursor.Stop();
+                    }
+                }
             }
+            if (fullScreen) { ticker.Interval=75; return; }
             if (prefs.Paused) return;
             Point p;
             bool located = MouseSource.Position(out p);

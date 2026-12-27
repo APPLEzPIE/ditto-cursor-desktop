@@ -136,6 +136,12 @@ namespace DittoDesktop
                     if (pair > 0)
                     {
                         reach += Lift * 5 + Curl * 2;
+                        if(s==pawSide)
+                        {
+                            paw+=s*swat*3.2;
+                            wrist+=swat*(4.3+.35*swatHeight);
+                            reach+=swat*4;
+                        }
                         Limb(honey, s * 4.9, 10.35, 4 + chest, 3.02, paw, wrist + .53, reach, 2.46, .92);
                     }
                     else

@@ -117,6 +117,36 @@ namespace DittoDesktop
         static int lastForegroundPid;
         static bool startPanel;
 
+        [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window,out BoundsRect rect);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window,ref Point point);
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+        static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int capacity);
+
+        internal static bool CoversMonitor(string windowClass,Rectangle client,Rectangle monitor)
+        {
+            if(windowClass=="Progman" || windowClass=="WorkerW" || windowClass=="Shell_TrayWnd" ||
+                windowClass=="Shell_SecondaryTrayWnd") return false;
+            // Borderless games can be a pixel short to avoid exclusive presentation.
+            monitor.Inflate(-1,-1);
+            return client.Contains(monitor);
+        }
+
+        internal static bool FullScreenActive()
+        {
+            int state;
+            if(SHQueryUserNotificationState(out state)==0 && state==3) return true; // exclusive Direct3D
+            IntPtr window=GetForegroundWindow();
+            BoundsRect b;
+            Point origin=Point.Empty;
+            if(window==IntPtr.Zero || !IsWindowVisible(window) || !GetClientRect(window,out b) ||
+                !ClientToScreen(window,ref origin)) return false;
+            var name=new System.Text.StringBuilder(128);
+            if(GetClassName(window,name,name.Capacity)==0) return false;
+            Rectangle client=new Rectangle(origin.X,origin.Y,b.right,b.bottom);
+            return CoversMonitor(name.ToString(),client,Screen.FromHandle(window).Bounds);
+        }
+
         internal static bool IsStartHost(string name)
         {
             return name=="StartMenuExperienceHost" || name=="SearchHost" || name=="SearchApp";

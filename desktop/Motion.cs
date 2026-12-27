@@ -275,6 +275,74 @@ namespace DittoDesktop
             return 0;
         }
 
+        // At rest a short orbit belongs to the head and paws, not to the trail.
+        private bool watching;
+        private Point watchSeat, watchStart, watchOrigin;
+        private double interest;
+        private int watchDistance;
+        private long swatAt=-2000;
+        internal double Swat, LookX, LookY, ReachX, ReachY;
+        internal int PawSide;
+        private double lookVX, lookVY;
+
+        private Point Follow(Point p, Rectangle area, double dpi, int radius, bool reset, long now)
+        {
+            Swat=0;
+            if(reset || watchDistance!=options.FollowDistance || action==Pose.Drag || Dropping)
+            {
+                watching=false;
+                swatAt=-2000;
+            }
+            watchDistance=options.FollowDistance;
+            if(!reset && !watching && p!=prev && action==Pose.Idle && !Down && now-lastMove>155 &&
+                now-chaseStart>580 && Math.Abs(vx)+Math.Abs(vy)<12*dpi &&
+                Math.Abs(Distance(prev,Center)/dpi-watchDistance)<8)
+            {
+                watching=true;
+                watchSeat=Center;
+                watchOrigin=watchStart=prev;
+                interest=0;
+            }
+            if(watching)
+            {
+                double away=Distance(p,watchSeat)/dpi;
+                double reach=watchDistance+Math.Max(8,options.Size*.23);
+                if(away<=reach && !(Down && Distance(p,press)>7*dpi))
+                {
+                    // A sensor wobble should not cause a full glance or a paw strike.
+                    interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-1.5)/9));
+                    if(action==Pose.Idle && !Down && p!=prev && now-swatAt>1150 &&
+                        Distance(p,watchStart)>Math.Max(10,watchDistance*.48)*dpi)
+                    {
+                        swatAt=now;
+                        PawSide=p.X>=watchSeat.X ? 1 : -1;
+                        watchStart=p;
+                    }
+                    if(action==Pose.Idle && !Down)
+                    {
+                        ReachX=(p.X-watchSeat.X)*36.0/ScaleSize;
+                        ReachY=(p.Y-watchSeat.Y)*36.0/ScaleSize;
+                        double t=(now-swatAt)*.001;
+                        Swat=Ease(t/.14)*(1-Ease((t-.16)/.25));
+                    }
+                    if(now-lastMove>1450 && p==prev)
+                    {
+                        watchOrigin=watchStart=p;
+                        interest=0;
+                    }
+                    return watchSeat;
+                }
+                // Rebuild from the escape direction. Small loops must never be replayed.
+                watching=false;
+                path.Clear();
+                double dx=p.X-watchSeat.X, dy=p.Y-watchSeat.Y;
+                double scale=80*dpi/Math.Max(1,Distance(p,watchSeat));
+                path.Add(new Point(p.X-(int)Math.Round(dx*scale),p.Y-(int)Math.Round(dy*scale)));
+                if(path[0]==p) path[0]=new Point(p.X-80,p.Y);
+            }
+            return TrailTarget(p,area,dpi,radius,reset);
+        }
+
         private Point TrailTarget(Point p, Rectangle area, double dpi, int radius, bool reset)
         {
             double length=options.FollowDistance*dpi;
@@ -300,10 +368,10 @@ namespace DittoDesktop
             // Bend around a reversal on the inside of the turn.
             double separation=Math.Sqrt((tx-p.X)*(tx-p.X)+(ty-p.Y)*(ty-p.Y));
             double arc=1-Ease(separation/length);
-            Point back=path[path.Count-2];
-            double span=Distance(p,back);
-            tx+=arc*.82*length*(p.Y-back.Y)/span;
-            ty-=lift+arc*.82*length*(p.X-back.X)/span;
+            // Use a section of the trail, not the last 3-pixel reversal, for the bend.
+            double span=Math.Max(.55*length,1);
+            tx+=arc*.82*length*(p.Y-nearY)/span;
+            ty-=lift+arc*.82*length*(p.X-nearX)/span;
             double edge=radius+length;
             double left=Ease((area.Left+edge-p.X)/edge), right=Ease((p.X-area.Right+edge)/edge);
             double top=Ease((area.Top+edge-p.Y)/edge), bottom=Ease((p.Y-area.Bottom+edge)/edge);
@@ -421,7 +489,7 @@ namespace DittoDesktop
                     work.Bottom-(work.Bottom<area.Bottom ? pad : 0));
             }
             bool reset = !positioned || (!recovered && (now - lastTick > 350 || !area.Contains(Center)));
-            Point goal=TrailTarget(p,area,dpi,radius,reset);
+            Point goal=Follow(p,area,dpi,radius,reset,now);
             int goalX=goal.X, goalY=goal.Y;
             if (reset)
             {
@@ -452,7 +520,7 @@ namespace DittoDesktop
             // Do not teleport the body when the mouse reverses or cuts across it.
             // Fade briefly if the pointer overtakes the pet, then let the spring catch up.
             double near = Math.Sqrt((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y)) / ScaleSize;
-            Clearance = .35 + .65 * Ease((near-.18)/.36);
+            Clearance = watching ? 1 : .35 + .65 * Ease((near-.18)/.36);
             Center = new Point(Limit(x, area.Left + radius, area.Right - radius), Limit(y, area.Top + radius, area.Bottom - radius));
             // Blend the visual contact point without disturbing the spring or cursor trail.
             if(bottomBar)
@@ -479,7 +547,7 @@ namespace DittoDesktop
             if (action!=Pose.Spin) Tuck=0;
             if (!Down && action == Pose.Idle && now - lastInput >= 12500) Play(Pose.Sleep, now, 0);
             Animation = action;
-            if (action == Pose.Idle && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi))
+            if (!watching && action == Pose.Idle && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi))
                 Animation = vx < 0 ? Pose.Left : Pose.Right;
             Integrate(p, now, dpi, dt, reset,pointerDX,pointerDY);
             if(action==Pose.Copy)

@@ -12,7 +12,8 @@ namespace DittoDesktop
         const int Lilac=0xd391f4;
         private readonly Volume volume = new Volume();
         internal bool Sticker=true;
-        private double stand, rise;
+        private double stand, rise, swat, swatHeight, swatX, swatY;
+        private int pawSide;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
         private double yaw, headAngle, pitch, roll, stretch, widen, squash, bob, jump, flatten;
         private double yawn, shrink, p, gaze, expression, wink;
@@ -178,6 +179,16 @@ namespace DittoDesktop
                 double ey=16.35-1.94*s+8.8*up+1.8*beat+1.4*Flop-6.6*Curl-4*flatten;
                 if(Sticker)ey+=.68*wave-1.22*s+beat*.78;
                 double ez=1.54+beat*3.5+2.2*up-1.7*Run;
+                if(s==pawSide)
+                {
+                    // Aim the flexible tip in screen space, even when the body is turning.
+                    Vec tip=Project(ex,ey,ez);
+                    double dx=swatX-tip.X, dy=swatY-tip.Y;
+                    double reach=swat*Math.Min(1,15/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
+                    ex+=reach*(dx*ox.X+dy*ox.Y);
+                    ey+=reach*(dx*oy.X+dy*oy.Y);
+                    ez+=reach*(dx*oz.X+dy*oz.Y)+3*swat;
+                }
                 double width=4.55-.24*s;
                 Limb(Lilac,s*8.5,14.5,0,6.45,ex,ey,ez,width,5.0);
                 Ball(Lilac,ex,ey,ez,width,4.46+.36*Flop,5.26,1.8);
@@ -249,8 +260,17 @@ namespace DittoDesktop
                 wink=Math.Max(wink,Math.Max(yawn,-m.Squish*2.3));
                 Lift=.9*m.Air;
             }
+            swat=pose==Pose.Idle ? m.Swat : 0;
+            pawSide=m.PawSide;
+            swatHeight=1.8-9*m.LookY;
+            swatX=m.ReachX;
+            swatY=m.ReachY;
             if (pose==Pose.Idle)
             {
+                gaze+=.34*m.LookY;
+                roll+=.082*m.LookX+.11*pawSide*swat;
+                squash-=.065*swat;
+                Lift+=.22*swat;
                 jump+=12*m.IdleHop;
                 roll+=.41*m.IdleLean;
                 headAngle+=.45*m.IdleLean;
@@ -358,7 +378,7 @@ namespace DittoDesktop
                     Shape(scale*growth,spread*Math.Cos(a),lift,.4*split*Math.Cos(a));
                 }
             }
-            else Shape(scale,0,0,0);
+            else Shape(scale,swat*3.2*m.LookX,-swat*2.6*m.LookY,0);
             if(id==0) volume.Settle(1.85*scale);
             bool grounded=pose!=Pose.Drag && (!m.Dropping || p>.24);
             Bitmap image=Sticker?volume.PaperFinish(id,grounded):volume.Finish();

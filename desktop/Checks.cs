@@ -85,6 +85,12 @@ namespace DittoDesktop
 #endif
                 PreviewGuard guard=new PreviewGuard();
                 Rectangle monitor=new Rectangle(0,0,2560,1600), desktop=new Rectangle(0,0,2560,1528);
+                Check(SpriteLayer.CoversMonitor("Game",monitor,monitor),"borderless game covers display");
+                Check(!SpriteLayer.CoversMonitor("Maximized",desktop,monitor),"maximize keeps companion");
+                Check(!SpriteLayer.CoversMonitor("WorkerW",monitor,monitor) &&
+                    !SpriteLayer.CoversMonitor("Progman",monitor,monitor),"desktop stays interactive");
+                Rectangle secondary=new Rectangle(-1920,-120,1920,1080);
+                Check(SpriteLayer.CoversMonitor("Game",secondary,secondary),"fullscreen on secondary display");
                 Point icon=new Point(1512,1564);
                 Check(!guard.Update(monitor,desktop,icon,1.5,0),"quick crossing keeps dot");
                 Check(guard.Update(monitor,desktop,icon,1.5,450),"taskbar dwell restores system pointer");
@@ -108,6 +114,40 @@ namespace DittoDesktop
                 try { sampleRelease.Verify(new System.IO.MemoryStream(new byte[] {1})); }
                 catch(System.IO.InvalidDataException) { rejected=true; }
                 Check(rejected,"modified installer fails digest verification");
+                foreach(int interval in new[]{8,16,32})
+                {
+                    Motion toy=new Motion(new Options {FollowDistance=36});
+                    Point aim=new Point(600,400);
+                    for(int t=0;t<800;t+=interval) toy.Tick(aim,screen,1,t);
+                    Point seat=toy.Center;
+                    double drift=0, pace=0, headMin=2, headMax=-2, pawPeak=0;
+                    for(int t=800;t<2400;t+=interval)
+                    {
+                        double a=(t-800)*Math.PI/800;
+                        Point q=new Point(seat.X+(int)Math.Round(36*Math.Cos(a)),seat.Y+(int)Math.Round(36*Math.Sin(a)));
+                        toy.Tick(q,screen,1,t);
+                        drift=Math.Max(drift,Math.Abs(toy.Center.X-seat.X)+Math.Abs(toy.Center.Y-seat.Y));
+                        pace=Math.Max(pace,toy.Walk);
+                        pawPeak=Math.Max(pawPeak,toy.Swat);
+                        headMin=Math.Min(headMin,toy.HeadYaw); headMax=Math.Max(headMax,toy.HeadYaw);
+                    }
+                    Check(drift<=2 && pace<.05,"hold feet during a close orbit at "+interval+"ms");
+                    Check(pawPeak>.90,"reach for moving dot at "+interval+"ms");
+                    Check(headMax-headMin>.8,"track toy with head at "+interval+"ms");
+                    for(int t=2400;t<3200;t+=interval)
+                        toy.Tick(new Point(aim.X+(t-2400)/4,aim.Y),screen,1,t);
+                    Check(toy.Center.X>seat.X+145 && toy.Walk>.8,"resume pursuit when toy escapes");
+                }
+                Motion jitter=new Motion(new Options {FollowDistance=36});
+                for(int t=0;t<800;t+=16) jitter.Tick(pt,screen,1.5,t);
+                Point still=jitter.Center;
+                for(int t=800;t<1900;t+=16)
+                {
+                    jitter.Tick(new Point(pt.X+(t/16%2==0 ? 2 : -2),pt.Y),screen,1.5,t);
+                    if(jitter.Center!=still || jitter.Swat>.001 || jitter.Walk>.01 || Math.Abs(jitter.LookX)>.01)
+                        throw new InvalidOperationException("sensor jitter moved pet");
+                }
+                Check(true,"high-DPI jitter leaves paws and gaze still");
                 Motion steps=new Motion(new Options());
                 for(int i=0;i<=100;i++) steps.Tick(new Point(300+i,300),screen,1,i*16);
                 Check(steps.Walk>.6 && steps.Run<.05 && Math.Sin(steps.Yaw)>.75,"small steps at 62 pixels per second");
