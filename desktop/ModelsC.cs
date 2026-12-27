@@ -214,7 +214,8 @@ namespace DittoDesktop
                 double ax = s * (3.29 + Lift * 3.38 + Walk * .89);
                 double ay = 1.74 - rise + up * up * Walk * (3.35 + .55 * Run) + Lift * 7.1;
                 double az = 5.56 + chest + drive * stride + Lift * 5.73;
-                if(s==pawSide)
+                if(s==pawSide && batting) Reach(ref ax,ref ay,ref az,13);
+                else if(s==pawSide)
                 {
                     ax+=s*swat*3.4;
                     ay+=swat*(4.5+.35*swatHeight);

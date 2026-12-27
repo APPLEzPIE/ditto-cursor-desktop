@@ -79,7 +79,8 @@ namespace DittoDesktop
             double focus=play ? interest*(1-Ease((now-lastMove-350)/1100.0)) : 0;
             double radius=Math.Max(14,options.FollowDistance)*dpi;
             SpringStep(ref LookX,ref lookVX,focus*Clamp((p.X-x)/radius,-1,1),dt,17,.94);
-            SpringStep(ref LookY,ref lookVY,focus*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
+            double down=action==Pose.Idle && !Down && !watching ? tiptoe*(1-Ease((now-lastMove-180)/650.0)) : 0;
+            SpringStep(ref LookY,ref lookVY,Math.Max(down,focus)*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
             double follow=1-Math.Exp(-dt*19);
             inputX+=(dx/Math.Max(dt,.006)/dpi-inputX)*follow;
             inputY+=(dy/Math.Max(dt,.006)/dpi-inputY)*follow;
@@ -97,7 +98,7 @@ namespace DittoDesktop
             Resting = now > nextRest && Math.Abs(headV)+Math.Abs(yawV)<.3 && Math.Abs(curlV)<.1;
             double speed01 = Clamp(speed/920,0,1);
             double chase = 1-Ease((now-chaseStart-250)/160.0);
-            double weight = locomotion ? Ease((speed-6)/67.0)*(1-chase) : 0;
+            double weight = locomotion ? Math.Max(Ease((speed-6)/67.0),.50*tiptoe*Ease(speed/24))*(1-chase) : 0;
             SpringStep(ref Walk,ref walkV,weight,dt,23,.85);
             SpringStep(ref Run,ref runV,locomotion?Ease((speed-185)/400)*(1-chase):0,dt,18,.84);
             double bodySpeed = Math.Sqrt(vx*vx+vy*vy)/dpi;
@@ -145,7 +146,8 @@ namespace DittoDesktop
             double launch = Clamp((speed01-oldSpeed)/Math.Max(.01,dt)*.075,-1,1);
             oldSpeed = speed01;
             double stress = (Walk*.48+Run*.28)*bounce + launch*1.03*(1-chase);
-            if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
+            if (Bat) stress=Phase<.14 ? .32 : Phase<.34 ? -.65 : Phase<.5 ? .26 : 0;
+            else if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
             if (action==Pose.Hold) stress=-.8;
             SpringStep(ref Spring,ref springV,stress,dt,28,.48);
             double elevation = Walk*Math.Sin(Beat*2) + Spring*.62;

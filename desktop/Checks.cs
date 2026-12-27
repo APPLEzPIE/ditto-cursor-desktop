@@ -148,6 +148,58 @@ namespace DittoDesktop
                         throw new InvalidOperationException("sensor jitter moved pet");
                 }
                 Check(true,"high-DPI jitter leaves paws and gaze still");
+                Motion tiptoe=new Motion(new Options {FollowDistance=36,Size=36});
+                Point dot=new Point(400,350);
+                for(int t=0;t<=3200;t+=16)
+                {
+                    dot.X=400+Math.Max(0,t-800)/40;
+                    tiptoe.Tick(dot,screen,1,t);
+                }
+                Check(dot.Y-tiptoe.Center.Y>=24 && Math.Abs(dot.X-tiptoe.Center.X)<23 &&
+                    tiptoe.Walk>.18 && tiptoe.Run<.01,"small steps keep slow dot near front paws");
+                for(int t=3216;t<=3808;t+=16) tiptoe.Tick(dot,screen,1,t);
+                Point planted=tiptoe.Center;
+                tiptoe.Input(1,0,dot,3824,1);
+                tiptoe.Input(2,0,dot,3904,1);
+                Point awayDot=new Point(dot.X-12,dot.Y);
+                for(int t=3904;t<=4048;t+=16) tiptoe.Tick(awayDot,screen,1,t);
+                Check(tiptoe.Center==planted,"keep planted feet when moving within reach during tap");
+                Check(tiptoe.Swat>.95 && tiptoe.PawSide==1 &&
+                    Math.Abs(tiptoe.Center.X+tiptoe.ReachX-dot.X)<1 &&
+                    Math.Abs(tiptoe.Center.Y+tiptoe.ReachY-dot.Y)<1,"paw aims at click after pointer moves");
+                using(var contactRig=new Rig())
+                using(var contact=new Bitmap(96,96))
+                using(var canvas=Graphics.FromImage(contact))
+                {
+                    canvas.TranslateTransform(48,48);
+                    foreach(int form in new[]{0,5,9})
+                    {
+                        var strike=new Motion(new Options {FormIndex=form,FollowDistance=36});
+                        strike.Tick(dot,screen,1,0);
+                        strike.Input(1,0,dot,100,1);
+                        strike.Input(2,0,dot,160,1);
+                        for(int t=160;t<=304;t+=16) strike.Tick(dot,screen,1,t);
+                        canvas.Clear(Color.Transparent);
+                        contactRig.Draw(canvas,strike,36,false);
+                        int xc=48+dot.X-strike.Center.X, yc=48+dot.Y-strike.Center.Y;
+                        bool touches=false;
+                        for(int i=-4;i<=4;i++) for(int j=-4;j<=4;j++)
+                            if(i*i+j*j<=16 && contact.GetPixel(xc+i,yc+j).A>150) touches=true;
+                        Check(touches,"paw reaches dot without impact effects, form "+form);
+                    }
+                }
+                for(int t=4064;t<=4416;t+=16) tiptoe.Tick(awayDot,screen,1,t);
+                Check(tiptoe.Swat<.01 && tiptoe.Animation==Pose.Idle,"paw retracts after tap");
+
+                for(int t=0;t<=5400;t+=16)
+                {
+                    dot.X=400+Math.Min(t,5400-t)/40;
+                    tiptoe.Tick(dot,screen,1,5000+t);
+                    if(t>=2500 && dot.Y-tiptoe.Center.Y<26)
+                        throw new InvalidOperationException("slow reversal crossed the toy");
+                }
+                Check(tiptoe.Center.X>dot.X,"slow reversal switches sides without crossing dot");
+
                 Motion steps=new Motion(new Options());
                 for(int i=0;i<=100;i++) steps.Tick(new Point(300+i,300),screen,1,i*16);
                 Check(steps.Walk>.6 && steps.Run<.05 && Math.Sin(steps.Yaw)>.75,"small steps at 62 pixels per second");

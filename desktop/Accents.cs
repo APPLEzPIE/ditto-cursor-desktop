@@ -75,7 +75,22 @@ namespace DittoDesktop
                 }
             }
             if(!effects)return;
-            if(pose==Pose.Tap && p>.15 && p<.86)
+            if(batting && p>.27 && p<.61 && swatX*swatX+swatY*swatY<42*42)
+            {
+                double amount=(p-.27)/.34;
+                using(Pen ink=new Pen(Color.FromArgb((int)(230*Math.Sin(PI*amount)),50,42,45),1.45f))
+                {
+                    ink.StartCap=ink.EndCap=LineCap.Round;
+                    for(int i=-2;i<=2;i++)
+                    {
+                        double a=Math.Atan2(swatY,swatX)+i*.79;
+                        double r=6+amount*4, end=r+3*(1-amount);
+                        g.DrawLine(ink,(float)(swatX+r*Math.Cos(a)),(float)(swatY+r*Math.Sin(a)),
+                            (float)(swatX+end*Math.Cos(a)),(float)(swatY+end*Math.Sin(a)));
+                    }
+                }
+            }
+            if(!batting && pose==Pose.Tap && p>.15 && p<.86)
             {
                 float x=(float)(14+4*p),y=(float)(-15-20*p);
                 if(Sticker){x+=5.3f;y-=2.9f;}
@@ -113,7 +128,7 @@ namespace DittoDesktop
             if(Sticker)
             {
                 // A few tapered timing marks, drawn only on impact and during a wobble.
-                double impact=pose==Pose.Tap?Pulse(p,.758,.055):0;
+                double impact=!batting && pose==Pose.Tap?Pulse(p,.758,.055):0;
                 double wobble=pose==Pose.Dizzy?Math.Sin(PI*p):0;
                 double value=Math.Max(impact,wobble);
                 if(value>.03)

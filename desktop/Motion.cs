@@ -50,13 +50,15 @@ namespace DittoDesktop
 
         internal void Reset(long now)
         {
-            Down = false; action = Pose.Idle; positioned = false;
+            Bat = Down = false; action = Pose.Idle; positioned = false;
             lastInput = now; lastTapTime = lastMove = -10000; turns = 0;
             previousDx = previousDy = 0; travel = 0;
         }
 
-        private void Play(Pose next, long now, int duration)
+        internal bool Bat { get; private set; }
+        private void Play(Pose next, long now, int duration, bool bat=false)
         {
+            Bat=bat;
             actionStart = now;
             dropped=next==Pose.Tap && action==Pose.Drag;
             if (next==Pose.Tap) Rebound=action==Pose.Hold || dropped;
@@ -94,6 +96,7 @@ namespace DittoDesktop
             if ((flags & 1) != 0)
             {
                 Down = true;
+                Bat = false;
                 press = p;
                 pressedAt = now;
                 action = Pose.Idle;
@@ -115,7 +118,9 @@ namespace DittoDesktop
                 else
                 {
                     lastTap = p; lastTapTime = now;
-                    Play(Pose.Tap, now, 630);
+                    swatAt=-2000;
+                    PawSide=Math.Abs(press.X-Center.X)<3*dpi ? (PawSide==1 ? -1 : 1) : Math.Sign(press.X-Center.X);
+                    Play(Pose.Tap, now, options.Sculpted ? 430 : 630, options.Sculpted);
                 }
             }
             if (Down) return;
@@ -294,7 +299,7 @@ namespace DittoDesktop
                 swatAt=-2000;
             }
             watchDistance=options.FollowDistance;
-            if(!reset && !watching && p!=prev && action==Pose.Idle && !Down && now-lastMove>155 &&
+            if(!reset && !watching && p!=prev && ((action==Pose.Idle && !Down) || Bat) && now-lastMove>155 &&
                 now-chaseStart>580 && Math.Abs(vx)+Math.Abs(vy)<12*dpi &&
                 Math.Abs(Distance(prev,Center)/dpi-watchDistance)<8)
             {
@@ -340,10 +345,12 @@ namespace DittoDesktop
                 path.Add(new Point(p.X-(int)Math.Round(dx*scale),p.Y-(int)Math.Round(dy*scale)));
                 if(path[0]==p) path[0]=new Point(p.X-80,p.Y);
             }
-            return TrailTarget(p,area,dpi,radius,reset);
+            return TrailTarget(p,area,dpi,radius,reset,now);
         }
 
-        private Point TrailTarget(Point p, Rectangle area, double dpi, int radius, bool reset)
+        private long sampleTime;
+        private double tiptoe;
+        private Point TrailTarget(Point p, Rectangle area, double dpi, int radius, bool reset, long now)
         {
             double length=options.FollowDistance*dpi;
             double lift=Math.Min(.115*ScaleSize,.17*length);
@@ -352,9 +359,22 @@ namespace DittoDesktop
                 path.Clear();
                 path.Add(new Point(p.X-(int)Math.Ceiling(50*dpi*1.45),p.Y));
                 path.Add(p);
+                sampleTime=now;
+                tiptoe=0;
             }
             Point latest=path[path.Count-1];
-            if(Distance(p,latest)>=3*dpi) path.Add(p);
+            double step=Distance(p,latest)/dpi;
+            if(step>=3)
+            {
+                // Measure over the trail segment so one-pixel mouse reports don't
+                // alternate between walking and stopping. Freeze the offset at rest.
+                double speed=1000*step/Math.Max(1,Math.Min(150,now-sampleTime));
+                double slow=action==Pose.Idle && !Down ? 1-Ease((speed-30)/32) : 0;
+                slow*=Ease(Math.Abs(p.X-latest.X)/(step*dpi));
+                tiptoe+=(slow-tiptoe)*(1-Math.Exp(-step/(slow>tiptoe ? 14 : 8)));
+                sampleTime=now;
+                path.Add(p);
+            }
             else p=latest;
 
             // Average two points across a bend, preserving straight-line spacing.
@@ -372,6 +392,9 @@ namespace DittoDesktop
             double span=Math.Max(.55*length,1);
             tx+=arc*.82*length*(p.Y-nearY)/span;
             ty-=lift+arc*.82*length*(p.X-nearX)/span;
+            // Sidestep alongside a slowly moving toy with the dot in front.
+            tx+=(p.X-tx)*.68*tiptoe;
+            ty+=(p.Y-.94*length-ty)*tiptoe;
             double edge=radius+length;
             double left=Ease((area.Left+edge-p.X)/edge), right=Ease((p.X-area.Right+edge)/edge);
             double top=Ease((area.Top+edge-p.Y)/edge), bottom=Ease((p.Y-area.Bottom+edge)/edge);
@@ -535,7 +558,7 @@ namespace DittoDesktop
             }
             else dock=0;
             if (action==Pose.Spin) AdvanceRoll(now);
-            else if (now>=until) action=Pose.Idle;
+            else if (now>=until) { action=Pose.Idle; Bat=false; }
             int pointerDX=p.X-prev.X, pointerDY=p.Y-prev.Y;
             if (p != prev)
             {
@@ -550,6 +573,13 @@ namespace DittoDesktop
             if (!watching && action == Pose.Idle && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi))
                 Animation = vx < 0 ? Pose.Left : Pose.Right;
             Integrate(p, now, dpi, dt, reset,pointerDX,pointerDY);
+            if(Bat)
+            {
+                // The paw follows the click, even if the cursor has already moved on.
+                ReachX=(press.X-Center.X)*36.0/ScaleSize;
+                ReachY=(press.Y-Center.Y)*36.0/ScaleSize;
+                Swat=Ease((Phase-.06)/.24)*(1-Ease((Phase-.37)/.46));
+            }
             if(action==Pose.Copy)
             {
                 double close=Ease((until-now)/390.0);

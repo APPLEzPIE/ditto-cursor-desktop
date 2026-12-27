@@ -14,6 +14,7 @@ namespace DittoDesktop
         internal bool Sticker=true;
         private double stand, rise, swat, swatHeight, swatX, swatY;
         private int pawSide;
+        private bool batting;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
         private double yaw, headAngle, pitch, roll, stretch, widen, squash, bob, jump, flatten;
         private double yawn, shrink, p, gaze, expression, wink;
@@ -51,6 +52,18 @@ namespace DittoDesktop
             origin=root+(baseY-oy)*pivotY+(baseZ-oz)*pivotZ;
         }
         private Vec Project(double x,double y,double z) {return origin+ox*x+oy*y+oz*z;}
+        // Offset the end of an attached limb in screen space as the body turns.
+        private void Reach(ref double x,ref double y,ref double z,double limit)
+        {
+            z+=3*swat;
+            Vec tip=Project(x,y,z);
+            double dx=swatX-tip.X, dy=swatY-tip.Y;
+            double reach=swat*Math.Min(1,limit/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
+            // Undo the pose scale as well as rotation, including squash on impact.
+            x+=reach*(dx*ox.X+dy*ox.Y)/(widen*widen);
+            y+=reach*(dx*oy.X+dy*oy.Y)/(stretch*stretch);
+            z+=reach*(dx*oz.X+dy*oz.Y)/widen;
+        }
         private void Ball(int color,double x,double y,double z,double rx,double ry,double rz,double softness=1.0)
         {
             volume.Egg(color,Project(x,y,z),ox*rx,oy*ry,oz*rz,softness*shrink);
@@ -179,16 +192,7 @@ namespace DittoDesktop
                 double ey=16.35-1.94*s+8.8*up+1.8*beat+1.4*Flop-6.6*Curl-4*flatten;
                 if(Sticker)ey+=.68*wave-1.22*s+beat*.78;
                 double ez=1.54+beat*3.5+2.2*up-1.7*Run;
-                if(s==pawSide)
-                {
-                    // Aim the flexible tip in screen space, even when the body is turning.
-                    Vec tip=Project(ex,ey,ez);
-                    double dx=swatX-tip.X, dy=swatY-tip.Y;
-                    double reach=swat*Math.Min(1,15/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
-                    ex+=reach*(dx*ox.X+dy*ox.Y);
-                    ey+=reach*(dx*oy.X+dy*oy.Y);
-                    ez+=reach*(dx*oz.X+dy*oz.Y)+3*swat;
-                }
+                if(s==pawSide) Reach(ref ex,ref ey,ref ez,batting ? 19 : 15);
                 double width=4.55-.24*s;
                 Limb(Lilac,s*8.5,14.5,0,6.45,ex,ey,ez,width,5.0);
                 Ball(Lilac,ex,ey,ez,width,4.46+.36*Flop,5.26,1.8);
@@ -259,15 +263,16 @@ namespace DittoDesktop
                 roll+=.24*Math.Sin(yaw)*m.Air;
                 wink=Math.Max(wink,Math.Max(yawn,-m.Squish*2.3));
                 Lift=.9*m.Air;
+                gaze+=.34*m.LookY;
             }
-            swat=pose==Pose.Idle ? m.Swat : 0;
+            batting=m.Bat;
+            swat=pose==Pose.Idle || batting ? m.Swat : 0;
             pawSide=m.PawSide;
             swatHeight=1.8-9*m.LookY;
             swatX=m.ReachX;
             swatY=m.ReachY;
             if (pose==Pose.Idle)
             {
-                gaze+=.34*m.LookY;
                 roll+=.082*m.LookX+.11*pawSide*swat;
                 squash-=.065*swat;
                 Lift+=.22*swat;
@@ -298,6 +303,17 @@ namespace DittoDesktop
                 jump=6.8*bounce;
                 wink=Math.Max(wink,land);
                 expression=.85*bounce;
+            }
+            else if (batting)
+            {
+                double lift=Pulse(p,.12,.085);
+                double lean=swat-.26*lift;
+                headAngle+=.32*lean*Math.Tanh(swatX/17);
+                gaze+=lean*.43*Math.Tanh(swatY/18);
+                roll+=.17*pawSide*lean;
+                squash-=.095*swat;
+                Lift=.32*lift;
+                expression=swat;
             }
             else if (pose==Pose.Tap)
             {
@@ -377,6 +393,12 @@ namespace DittoDesktop
                     double lift=spread*Math.Sin(a)+split*(1.5+2*Math.Sin(7*m.Time+a));
                     Shape(scale*growth,spread*Math.Cos(a),lift,.4*split*Math.Cos(a));
                 }
+            }
+            else if(batting)
+            {
+                double dx=swatX-pawSide*8,dy=swatY-11;
+                double lean=swat*Math.Min(.69,18/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
+                Shape(scale,lean*dx,-lean*dy,0);
             }
             else Shape(scale,swat*3.2*m.LookX,-swat*2.6*m.LookY,0);
             if(id==0) volume.Settle(1.85*scale);
