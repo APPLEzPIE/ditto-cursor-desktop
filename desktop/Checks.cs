@@ -46,9 +46,12 @@ namespace DittoDesktop
                 string settings=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString("N")+".txt");
                 try
                 {
+                    Check(!stored.HideInCapture,"pet is included in captures by default");
+                    stored.HideInCapture=true;
                     stored.Save(settings);
                     Options loaded=new Options();
                     loaded.Load(settings);
+                    Check(loaded.HideInCapture,"restart restores capture exclusion");
                     Check(loaded.FollowDistance==50 && loaded.DotSize==14 && loaded.HideCursor && !loaded.ShowPin,"restart restores distance, dot, size and border");
                 }
                 finally { System.IO.File.Delete(settings); }

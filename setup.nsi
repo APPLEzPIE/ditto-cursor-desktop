@@ -3,12 +3,12 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 !include MUI2.nsh
 Name "Ditto Cursor 百变怪"
-OutFile "DittoCursor-1.0.11-Setup.exe"
+OutFile "DittoCursor-1.0.12-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\DittoCursorDesktop"
 !define MUI_ICON "desktop\assets\paper.ico"
 !define MUI_UNICON "desktop\assets\paper.ico"
 !define MUI_WELCOMEPAGE_TITLE "安装百变怪桌面伙伴"
-!define MUI_WELCOMEPAGE_TEXT "1.0.11 伊布腿部微调版$\r$\n$\r$\n支持弹力拖拽、连续分身和自定义光标。$\r$\n$\r$\n安装前请先退出正在运行的百变怪。安装仅对当前用户生效，可在设置中开启开机自启动。"
+!define MUI_WELCOMEPAGE_TEXT "1.0.12 截图隐藏版$\r$\n$\r$\n支持弹力拖拽、连续分身和自定义光标。$\r$\n$\r$\n安装前请先退出正在运行的百变怪。安装仅对当前用户生效，可在设置中开启开机自启动。"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -24,7 +24,7 @@ File "DittoCursorWorkArea.exe"
 WriteUninstaller "$INSTDIR\Uninstall-DittoCursor.exe"
 CreateShortcut "$SMPROGRAMS\Ditto Cursor 百变怪.lnk" "$INSTDIR\DittoCursorWorkArea.exe"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DittoCursorDesktop" "DisplayName" "Ditto Cursor 百变怪"
-WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DittoCursorDesktop" "DisplayVersion" "1.0.11"
+WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DittoCursorDesktop" "DisplayVersion" "1.0.12"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DittoCursorDesktop" "DisplayIcon" "$INSTDIR\DittoCursorWorkArea.exe"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DittoCursorDesktop" "UninstallString" '"$INSTDIR\Uninstall-DittoCursor.exe"'
 SectionEnd

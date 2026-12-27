@@ -9,14 +9,14 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.0.11.0")]
+[assembly: AssemblyVersion("1.0.12.0")]
 
 namespace DittoDesktop
 {
     internal sealed class Options
     {
         internal int FollowDistance = 25, DotSize = 9, Size = 36, Opacity = 100, Speed = 1, FormIndex;
-        internal bool Sound, Toys, Effects = true, DoubleClick = true, Paused, HideCursor, ShowPin = true;
+        internal bool Sound, Toys, HideInCapture, Effects = true, DoubleClick = true, Paused, HideCursor, ShowPin = true;
         internal int Style = 2;
         internal bool Sculpted { get { return Style!=0; } }
         private static string FilePath
@@ -39,6 +39,7 @@ namespace DittoDesktop
                         case "opacity": if (v == 50 || v == 75 || v == 100) Opacity = v; break;
                         case "speed": if (v >= 0 && v < 3) Speed = v; break;
                         case "form": if (v >= 0 && v < 10) FormIndex = v; break;
+                        case "hideInCapture": HideInCapture = v == 1; break;
                         case "effects": Effects = v == 1; break;
                         case "sound": Sound = v == 1; break;
                         case "toys": Toys = v == 1; break;
@@ -61,6 +62,7 @@ namespace DittoDesktop
                 Directory.CreateDirectory(Path.GetDirectoryName(file ?? FilePath));
                 File.WriteAllLines(file ?? FilePath, new[] {
                     "size=" + Size, "opacity=" + Opacity, "speed=" + Speed, "form=" + FormIndex,
+                    "hideInCapture=" + (HideInCapture ? 1 : 0),
                     "effects=" + (Effects ? 1 : 0), "toys=" + (Toys ? 1 : 0),
                     "double=" + (DoubleClick ? 1 : 0), "sound=" + (Sound ? 1 : 0), "pin=" + (ShowPin ? 1 : 0),
                     "style=" + Style, "distance=" + FollowDistance, "diameter=" + DotSize, "dot=" + (HideCursor ? 1 : 0)
@@ -152,6 +154,7 @@ namespace DittoDesktop
                 if (e.Button == MouseButtons.Left) OpenPanel();
             };
             tray.Visible = true;
+            ApplyCapture();
             RefreshUi();
             ticker.Interval = 15;
             ticker.Tick += Tick;
@@ -189,8 +192,16 @@ namespace DittoDesktop
             prefs.Save();
         }
 
+        private void ApplyCapture()
+        {
+            if (art.SetCaptureHidden(prefs.HideInCapture)) return;
+            prefs.HideInCapture = !prefs.HideInCapture;
+            tray.ShowBalloonTip(4000, "截图时隐藏", "无法更改截图设置。请使用 Windows 10 2004 或更高版本。", ToolTipIcon.Warning);
+        }
+
         private void Apply()
         {
+            ApplyCapture();
             if (!prefs.HideCursor || prefs.Paused) cursor.Stop();
             if (!prefs.Sound) assets.Silence();
             else if (!soundWasOn) Play("ui");

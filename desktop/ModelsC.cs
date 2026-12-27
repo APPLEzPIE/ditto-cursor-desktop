@@ -201,21 +201,21 @@ namespace DittoDesktop
                 double hipX = s * (6.59 - Walk * 1.27) + roll;
                 double ankleZ = -2.7 + Walk * Math.Sin(rear) * stride - stand * 4.35 - back;
                 double ankleY = 1.89 - rise + rearUp * rearUp * Walk * (3.2 + .6 * Run);
-                Ball(coat, hipX, 6.16, -3.31 - back - stand, 3.89, 4.47, 4.31, 1.16);
+                Ball(coat, hipX, 6.16, -3.31 - back - stand, 4.1, 4.47, 4.52, 1.16);
                 double hock = -4.13 - back - stand * (4.1 - Math.Sin(rear) * 1.9);
                 double joint = 6.28 - stand * (4.15 - rearUp * 1.7 - .8 * gather);
                 if (stand > 0)
-                    Limb(coat, hipX,6.28,-4.13-back-stand,2.62, hipX,joint,hock,2.62 - .72 * stand);
-                Limb(coat, hipX,joint,hock,2.62 - .72 * stand, hipX,ankleY,ankleZ,1.87);
-                Ball(coat, hipX,ankleY,ankleZ+1,2.72,1.83,3.1);
-                Ball(gold, hipX+s*3.33, 6.1, -3.37 - back - stand, .58, 2.65, 2.37, .4);
-                Ball(coat, hipX+s*3.69, 6.1, -3.37 - back - stand, .43, 1.45, 1.24, .34);
+                    Limb(coat, hipX,6.28,-4.13-back-stand,2.94, hipX,joint,hock,2.94 - .73 * stand);
+                Limb(coat, hipX,joint,hock,2.94 - .73 * stand, hipX,ankleY+.33,ankleZ,2.2);
+                Ball(coat, hipX,ankleY,ankleZ+1,2.89,1.83,3.22);
+                Ball(gold, hipX+s*3.54, 6.1, -3.37 - back - stand, .58, 2.65, 2.37, .4);
+                Ball(coat, hipX+s*3.90, 6.1, -3.37 - back - stand, .43, 1.45, 1.24, .34);
 
                 double ax = s * (3.29 + Lift * 3.38 + Walk * .89);
                 double ay = 1.74 - rise + up * up * Walk * (3.35 + .55 * Run) + Lift * 7.1;
                 double az = 5.56 + chest + drive * stride + Lift * 5.73;
-                Limb(coat, s*4.1,10.61,3.9+chest,2.87, ax,ay,az,1.76, .88);
-                Ball(coat, ax,ay,az+1,2.57,1.68,3);
+                Limb(coat, s*4.1,10.61,3.9+chest,3.14, ax,ay+.29,az,2.05, .88);
+                Ball(coat, ax,ay,az+1,2.75,1.68,3.13);
                 CMoonLegMark(s, ax, ay, az, chest);
             }
             Head(headY-3.48,headZ);
@@ -239,8 +239,8 @@ namespace DittoDesktop
 
         private void CMoonLegMark(int side, double ax, double ay, double az, double chest)
         {
-            double x = (.58 * side * 4.1 + .42 * ax) + 2.06 * side;
-            double y = .58 * 10.61 + .42 * ay;
+            double x = (.58 * side * 4.1 + .42 * ax) + 2.34 * side;
+            double y = .58 * 10.61 + .42 * (ay + .29);
             double z = .58 * (3.9 + chest) + .42 * az;
             Ball(0xffd454, x,y,z+.53, .57,1.94,1.47,.4);
             Ball(0x58618d, x+side*.32,y,z+.53, .4,.96,.73,.3);

@@ -102,7 +102,8 @@ namespace DittoDesktop
                 RefreshState();
             });
             exitAfterUpdate = quit;
-            update = Add(Kind.Choice, "检查更新", 218, 616, 174, 32, null, CheckUpdates);
+            Toggle(218, 616, "截图时隐藏", () => options.HideInCapture, v => options.HideInCapture = v);
+            update = Add(Kind.Choice, "检查更新", 218, 650, 174, 32, null, CheckUpdates);
             this.pause = Add(Kind.Primary, "暂停跟随", 18, 686, 231, 40, null, pause);
             Add(Kind.Exit, "退出程序", 259, 686, 133, 40, null, quit);
             Add(Kind.Dismiss, "关闭设置", 360, 13, 32, 32, null, Hide);
@@ -398,7 +399,7 @@ namespace DittoDesktop
             Write(g, "跟随速度", bodyFont, Box(20, 366, 76, 34), Ink, false);
             Write(g, "跟随距离", bodyFont, Box(20, 409, 76, 34), Ink, false);
             Write(g, "黑点直径", bodyFont, Box(20, 452, 76, 34), Ink, false);
-            Write(g, "按 Ctrl + Alt + F8 恢复系统光标", smallFont, Box(20, 650, 372, 23), Quiet, true);
+            Write(g, "恢复光标  Ctrl + Alt + F8", smallFont, Box(18, 650, 174, 32), Quiet, true);
         }
 
         // Native Button supplies tab navigation, keyboard activation and accessibility.

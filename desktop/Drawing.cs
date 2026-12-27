@@ -108,6 +108,15 @@ namespace DittoDesktop
             prefs = options;
         }
 
+        private bool excluded;
+        internal bool SetCaptureHidden(bool hide)
+        {
+            if (excluded == hide) return true;
+            if (!pet.ExcludeFromCapture(hide)) return false;
+            excluded = hide;
+            return true;
+        }
+
         internal void UpdateItems(Point cursor, Rectangle area, double dpi, Motion motion, long now)
         {
             if (!prefs.Toys) { HideItems(); return; }

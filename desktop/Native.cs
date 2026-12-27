@@ -21,6 +21,17 @@ namespace DittoDesktop
         private bool shown;
         internal bool Visible { get { return shown; } }
 
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowDisplayAffinity(IntPtr window, uint affinity);
+
+        internal bool ExcludeFromCapture(bool hide)
+        {
+            const uint Exclude = 0x11;
+            // Earlier Windows versions replace the window with a black rectangle.
+            if (Environment.OSVersion.Version < new Version(10, 0, 19041)) return !hide;
+            return SetWindowDisplayAffinity(Handle, hide ? Exclude : 0);
+        }
+
         internal SpriteLayer()
         {
             CreateParams p = new CreateParams();
