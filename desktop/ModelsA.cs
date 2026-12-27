@@ -136,18 +136,18 @@ namespace DittoDesktop
                     if (pair > 0)
                     {
                         reach += Lift * 5 + Curl * 2;
-                        Limb(honey, s * 4.9, 10.35, 4 + chest, 2.32, paw, wrist + .28, reach, 1.91, .92);
+                        Limb(honey, s * 4.9, 10.35, 4 + chest, 2.72, paw, wrist + .28, reach, 2.21, .92);
                     }
                     else
                     {
-                        Ball(honey, s * 5.8, 5.3 + lift, -4.35 - stand - back, 4.1 - .65 * stand, 4.45, 4.8 - stand, 1.5);
+                        Ball(honey, s * 5.8, 5.3 + lift, -4.35 - stand - back, 4.27 - .56 * stand, 4.45, 5.05 - stand, 1.5);
                         double hock = -5 - back - stand * (3.2 - swing * 1.7);
                         double hockX = s * 6.2 + (paw - s * 6.2) * stand;
                         double ankle = 5.3 + lift - stand * (3.3 - lift - .68 * gather);
-                        Limb(honey, s * 6.2, 5.3 + lift, -5 - back, 2.35, hockX, ankle, hock, 2.35 - .43 * stand, 1);
-                        Limb(honey, hockX, ankle, hock, 2.35 - .43 * stand, paw, wrist, reach, 1.98, 1);
+                        Limb(honey, s * 6.2, 5.3 + lift, -5 - back, 2.72, hockX, ankle, hock, 2.72 - .47 * stand, 1);
+                        Limb(honey, hockX, ankle, hock, 2.72 - .47 * stand, paw, wrist + .32, reach, 2.29, 1);
                     }
-                    Ball(honey, paw, wrist, reach + .65, 2.53, 1.94, 3.05);
+                    Ball(honey, paw, wrist, reach + .65, 2.73, 1.94, 3.19);
                 }
             }
             // Carry the ruff and head forward together as the back unfolds.
