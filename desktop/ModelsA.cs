@@ -101,12 +101,14 @@ namespace DittoDesktop
             const int honey = 0xD68B52, chocolate = 0x714032, milk = 0xFFF0CA, chestnut = 0xBC693B;
             double wag = 1.2 * Math.Sin(Time * 2.9) + Walk * 1.8 * Math.Sin(Beat - .8) - Turn * 2.45;
             double raised = 1.8 * Flop - Run * 3.5 + Lift - Curl * 5;
-            double x = 11.3 + wag, y = Math.Max(5.6, 13.4 + raised), z = -12.8 - 3 * Run;
-            Limb(honey, .8, 7, -6.7, 2.12, x, y, z, 5.5, 1.75);
+            double back = stand * (3.45 + .8 * Run);
+            double chest = stand * (2.65 + .85 * Run);
+            double x = 11.3 + wag - 3 * stand, y = Math.Max(5.6, 13.4 + raised + 2.4 * stand), z = -12.8 - 3 * Run - 1.7 * back;
+            Limb(honey, .8, 7, -6.7 - back, 2.12, x, y, z, 5.5, 1.75);
             Limb(honey, x, y, z, 5.35, x + 2.75, y + 4, z - 1, 4.13, 1.65);
             Limb(milk, x + 2.7, y + 4.45, z - 1, 4.3, x + 4, y + 10, z - 2.4, .52, 1);
             Limb(milk, x + 2.2, y + 4.2, z + 1.6, 2.65, x + 1.4, y + 1, z + 2.17, .56);
-            Ball(honey, 0, 8.2, -2.6, 8.35, 7.6 - stand, 9.15 + stand, 2);
+            Ball(honey, 0, 8.2, -2.6 - .4 * back, 8.35, 7.6 - 1.03 * stand, 9.15 + back, 2);
             for (int s = -1; s <= 1; s += 2)
             {
                 // Stagger contacts at a walk, gather the paws at a gallop.
@@ -116,26 +118,29 @@ namespace DittoDesktop
                     double swing = Math.Sin(pace) * Walk;
                     double rising = Math.Max(0, Math.Cos(pace));
                     double lift = Walk * rising * rising;
-                    double reach = (pair > 0 ? 5.25 + stand : -3.8 - 2.7 * stand) + swing * (3.8 + Run * 2.1);
-                    double wrist = 1.96 - rise + lift * (3 + .75 * stand) + (pair > 0 ? 6.2 : .75) * Lift;
+                    double reach = (pair > 0 ? 5.25 + chest : -3.8 - 2.7 * stand - back) + swing * (3.35 + Run * 1.75);
+                    double wrist = 1.96 - rise + lift * (2.55 + .45 * Run) + (pair > 0 ? 6.2 : .75) * Lift;
                     double paw = s * (pair > 0 ? 4.1 + Lift * 2.7 : 7.8 - stand * 2.35);
                     if (pair > 0)
                     {
                         reach += Lift * 5 + Curl * 2;
-                        Limb(honey, s * 4.9, 10.35, 4, 2.32, paw, wrist + .28, reach, 1.91, .92);
+                        Limb(honey, s * 4.9, 10.35, 4 + chest, 2.32, paw, wrist + .28, reach, 1.91, .92);
                     }
                     else
                     {
-                        Ball(honey, s * 5.8, 5.3 + lift, -4.35 - stand, 4.1 - .65 * stand, 4.45, 4.8 - stand, 1.5);
-                        double hock = -5 - stand * (3.2 - swing * 1.7);
+                        Ball(honey, s * 5.8, 5.3 + lift, -4.35 - stand - back, 4.1 - .65 * stand, 4.45, 4.8 - stand, 1.5);
+                        double hock = -5 - back - stand * (3.2 - swing * 1.7);
                         double hockX = s * 6.2 + (paw - s * 6.2) * stand;
-                        double ankle = 5.3 + lift - stand * (4.3 - lift);
-                        Limb(honey, s * 6.2, 5.3 + lift, -5, 2.35, hockX, ankle, hock, 2.35 - .43 * stand, 1);
+                        double ankle = 5.3 + lift - stand * (3.3 - lift);
+                        Limb(honey, s * 6.2, 5.3 + lift, -5 - back, 2.35, hockX, ankle, hock, 2.35 - .43 * stand, 1);
                         Limb(honey, hockX, ankle, hock, 2.35 - .43 * stand, paw, wrist, reach, 1.98, 1);
                     }
                     Ball(honey, paw, wrist, reach + .65, 2.53, 1.94, 3.05);
                 }
             }
+            // Carry the ruff and head forward together as the back unfolds.
+            root += baseZ * chest;
+            Body();
             // Overlapping ruff tufts wrap all the way round the neck.
             Ball(milk, 0, 12.45, .85, 10.4, 4.8, 10.3, 1.55);
             for (int k = 0; k < 9; ++k)
@@ -166,6 +171,7 @@ namespace DittoDesktop
                 Limb(honey, k * 2.3, 27.4, 5.2, 1.7, k * 2.9 + .9 - Turn, 30.6 - k * k + .5 * Flop, 4, .41, 1);
             Ball(chestnut, 0, 28.25, 3, 1.9, .91, 1.1);
             Face(0, 21.58, 11.76, 4.8, 13);
+            root -= baseZ * chest;
         }
 
         private void APuff()

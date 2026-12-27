@@ -226,9 +226,10 @@ namespace DittoDesktop
             {
                 bool four=id==2 || id==5 || id==9;
                 pitch-=Walk*(four || id==8 ? .085+.16*Run : .055+.085*Run);
+                if(id==5 || id==9) pitch-=.085*Walk*Run;
                 roll-=.055*Walk*Math.Sin(Beat);
                 bob*=Run*(id==8 ? .35 : four ? .65 : 1);
-                double height=id==8 ? 7.6 : id==9 ? 6.1 : id==5 ? 5.6 :
+                double height=id==8 ? 7.6 : id==9 ? 4.35 : id==5 ? 3.25 :
                     id==2 ? 2.1 : id==7 ? 1.7 : id==6 ? 2.2 : 3.1;
                 double weight=(id>=2 && id<=4 ? -1 : 1)*Math.Cos(2*Beat);
                 rise=stand*(height*(1-.16*Run)+weight*(id==8 ? .69 : .42));

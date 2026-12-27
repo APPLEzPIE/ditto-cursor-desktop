@@ -171,17 +171,19 @@ namespace DittoDesktop
             double cat = Walk * Math.Sin(Beat - .22);
             double roll = .51 * cat;
             double headY = 19.76 + .28 * Math.Sin(Time * 2.31) - .52 * Walk * Math.Cos(Beat * 2) - 1.96 * Curl;
-            double headZ = 3.34 + Run * 1.54 + Curl * 2.3;
-            Ball(coat, roll, 8.63, -2.9, 7.84, 7.61, 9.47, 1.83);
-            Limb(coat, roll, 8.8, 1, 6.34, 0, 15.75, headZ - 1.3, 5.99, 1.65);
+            double back = stand * (4.65 + .8 * Run);
+            double chest = stand * (3.7 + .65 * Run);
+            double headZ = 3.34 + Run * 1.54 + Curl * 2.3 + chest;
+            Ball(coat, roll, 8.63, -2.9 - .38 * back, 7.84, 7.61 - 1.38 * stand, 9.47 + back, 1.83);
+            Limb(coat, roll, 8.8, 1 + chest, 6.34, 0, 15.75, headZ - 1.3, 5.99, 1.65);
 
             // The large plume curves independently from its root as the hips turn.
             double wag = 1.39 * Math.Sin(Time * 2.76) + 1.66 * cat - Turn * 2.15;
             double swish = 2.39 * Math.Sin(Time * 2.76 - .87) + .9 * Flop;
             double tx = 10.17 + wag * .32 - Run * 3;
-            double ty = 11.43 + swish * .27 + 1.73 * Lift;
-            double tz = -9.96 - Run * 3.9;
-            Limb(coat, 2.27,7.6,-8,2.36, tx,ty,tz,3.78, 1.37);
+            double ty = 11.43 + stand * 1.6 + swish * .27 + 1.73 * Lift;
+            double tz = -9.96 - Run * 3.9 - 1.65 * back;
+            Limb(coat, 2.27,7.6,-8-back,2.36, tx,ty,tz,3.78, 1.37);
             Limb(coat, tx,ty,tz,3.78, tx+2.1,ty+1.65,tz-.6,3.91);
             Limb(gold, tx+2.1,ty+1.65,tz-.6,3.83, tx+4.76,ty+4.2,tz-1.5,3.12, .44);
             Limb(coat, tx+4.76,ty+4.2,tz-1.5,3.24, 18.41+wag*.48-Run*5,
@@ -192,26 +194,26 @@ namespace DittoDesktop
                 double up = Math.Max(0, Math.Cos(front));
                 double rearUp = Math.Max(0, Math.Cos(rear));
                 double drive = Walk * Math.Sin(front);
-                double stride = 4.15 + 2.15 * Run;
+                double stride = 3.95 + 1.95 * Run;
                 double hipX = s * (6.59 - Walk * 1.27) + roll;
-                double ankleZ = -2.7 + Walk * Math.Sin(rear) * stride - stand * 4.35;
-                double ankleY = 1.89 - rise + rearUp * rearUp * Walk * (3.6 + Run);
-                Ball(coat, hipX, 6.16, -3.31, 3.89, 4.47, 4.31, 1.16);
-                double hock = -4.13 - stand * (4.1 - Math.Sin(rear) * 1.9);
-                double joint = 6.28 - stand * (5.2 - rearUp * 1.7);
+                double ankleZ = -2.7 + Walk * Math.Sin(rear) * stride - stand * 4.35 - back;
+                double ankleY = 1.89 - rise + rearUp * rearUp * Walk * (3.2 + .6 * Run);
+                Ball(coat, hipX, 6.16, -3.31 - back - stand, 3.89, 4.47, 4.31, 1.16);
+                double hock = -4.13 - back - stand * (4.1 - Math.Sin(rear) * 1.9);
+                double joint = 6.28 - stand * (4.15 - rearUp * 1.7);
                 if (stand > 0)
-                    Limb(coat, hipX,6.28,-4.13,2.62, hipX,joint,hock,2.62 - .72 * stand);
+                    Limb(coat, hipX,6.28,-4.13-back-stand,2.62, hipX,joint,hock,2.62 - .72 * stand);
                 Limb(coat, hipX,joint,hock,2.62 - .72 * stand, hipX,ankleY,ankleZ,1.87);
                 Ball(coat, hipX,ankleY,ankleZ+1,2.72,1.83,3.1);
-                Ball(gold, hipX+s*3.33, 6.1, -3.37, .58, 2.65, 2.37, .4);
-                Ball(coat, hipX+s*3.69, 6.1, -3.37, .43, 1.45, 1.24, .34);
+                Ball(gold, hipX+s*3.33, 6.1, -3.37 - back - stand, .58, 2.65, 2.37, .4);
+                Ball(coat, hipX+s*3.69, 6.1, -3.37 - back - stand, .43, 1.45, 1.24, .34);
 
                 double ax = s * (3.29 + Lift * 3.38 + Walk * .89);
-                double ay = 1.74 - rise + up * up * Walk * (3.85 + Run) + Lift * 7.1;
-                double az = 5.56 + stand + drive * stride + Lift * 5.73;
-                Limb(coat, s*4.1,10.61,3.9,2.87, ax,ay,az,1.76, .88);
+                double ay = 1.74 - rise + up * up * Walk * (3.35 + .55 * Run) + Lift * 7.1;
+                double az = 5.56 + chest + drive * stride + Lift * 5.73;
+                Limb(coat, s*4.1,10.61,3.9+chest,2.87, ax,ay,az,1.76, .88);
                 Ball(coat, ax,ay,az+1,2.57,1.68,3);
-                CMoonLegMark(s, ax, ay, az);
+                CMoonLegMark(s, ax, ay, az, chest);
             }
             Head(headY-3.48,headZ);
             Ball(coat, 0,headY,headZ,10.74,9.47,9.44,1.44);
@@ -232,11 +234,11 @@ namespace DittoDesktop
             Body();
         }
 
-        private void CMoonLegMark(int side, double ax, double ay, double az)
+        private void CMoonLegMark(int side, double ax, double ay, double az, double chest)
         {
             double x = (.58 * side * 4.1 + .42 * ax) + 2.06 * side;
             double y = .58 * 10.61 + .42 * ay;
-            double z = .58 * 3.9 + .42 * az;
+            double z = .58 * (3.9 + chest) + .42 * az;
             Ball(0xffd454, x,y,z+.53, .57,1.94,1.47,.4);
             Ball(0x58618d, x+side*.32,y,z+.53, .4,.96,.73,.3);
         }
