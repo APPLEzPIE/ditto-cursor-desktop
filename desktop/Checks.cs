@@ -1,0 +1,500 @@
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace DittoDesktop
+{
+    static class Checks
+    {
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point pt);
+
+#if TEST
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,int command);
+        static bool Above(IntPtr top,IntPtr bottom)
+        {
+            for(IntPtr h=GetWindow(bottom,3);h!=IntPtr.Zero;h=GetWindow(h,3))
+                if(h==top) return true;
+            return false;
+        }
+#endif
+        static void Check(bool ok, string name)
+        {
+            if (!ok) throw new InvalidOperationException(name);
+#if TEST
+            Console.WriteLine("OK   " + name);
+#endif
+        }
+
+        internal static int Run()
+        {
+            try
+            {
+                Options prefs = new Options();
+                Check(prefs.Style==2 && prefs.Sculpted,"matte sticker mode by default");
+#if TEST
+                Studio.Proof();
+#endif
+                Motion m = new Motion(prefs);
+                Rectangle screen = new Rectangle(0, 0, 1280, 720);
+                Point pt = new Point(600, 390);
+#if TEST
+                Options stored=new Options { FollowDistance=50, DotSize=14, HideCursor=true, ShowPin=false };
+                string settings=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString("N")+".txt");
+                try
+                {
+                    stored.Save(settings);
+                    Options loaded=new Options();
+                    loaded.Load(settings);
+                    Check(loaded.FollowDistance==50 && loaded.DotSize==14 && loaded.HideCursor && !loaded.ShowPin,"restart restores distance, dot, size and border");
+                }
+                finally { System.IO.File.Delete(settings); }
+                Motion spacing=new Motion(stored);
+                spacing.Tick(pt,screen,1,0);
+                Check(pt.X-spacing.Center.X==50,"selected long distance");
+                stored.FollowDistance=16;
+                for(int t=16;t<640;t+=16) spacing.Tick(pt,screen,1,t);
+                Check(pt.X-spacing.Center.X==16,"distance changes without pointer movement");
+#endif
+#if TEST
+                using(Rig bubbleRig=new Rig())
+                using(Bitmap canvas=new Bitmap(512,512))
+                using(Graphics graphics=Graphics.FromImage(canvas))
+                {
+                    graphics.TranslateTransform(256,256);
+                    Motion middle=new Motion(new Options());
+                    middle.Tick(pt,screen,1,0);
+                    middle.Input(16,0,pt,1,1);
+                    foreach(int elapsedMs in new[]{0,24,28,30,31,32,33,34,35,36,37,38,39,40,41,42,50,740,1430,1440,1445,1450,1455,1479})
+                    {
+                        middle.Tick(pt,screen,1,elapsedMs+1);
+                        foreach(int size in new[]{26,36,54,96,128})
+                        {
+                            bubbleRig.Sticker=size!=36;
+                            bubbleRig.Draw(graphics,middle,size,true);
+                        }
+                    }
+                    Check(true,"bubble entry and exit across DPI and sizes");
+                }
+#endif
+                PreviewGuard guard=new PreviewGuard();
+                Rectangle monitor=new Rectangle(0,0,2560,1600), desktop=new Rectangle(0,0,2560,1528);
+                Point icon=new Point(1512,1564);
+                Check(!guard.Update(monitor,desktop,icon,1.5,0),"quick crossing keeps dot");
+                Check(guard.Update(monitor,desktop,icon,1.5,450),"taskbar dwell restores system pointer");
+                Check(guard.Update(monitor,desktop,new Point(1512,1400),1.5,480),"system pointer inside preview");
+                Check(!guard.Update(monitor,desktop,new Point(1512,1100),1.5,500),"leave preview restores dot");
+                Check(!guard.Update(monitor,desktop,new Point(1512,1400),1.5,600),"ordinary popup region keeps dot");
+                Check(SpriteLayer.IsStartHost("StartMenuExperienceHost") && SpriteLayer.IsStartHost("SearchHost"),"Start and Search use system cursor");
+                Check(!SpriteLayer.IsStartHost("TextInputHost") && !SpriteLayer.IsStartHost("explorer"),"IME and desktop keep dot");
+                Motion steps=new Motion(new Options());
+                for(int i=0;i<=100;i++) steps.Tick(new Point(300+i,300),screen,1,i*16);
+                Check(steps.Walk>.6 && steps.Run<.05 && Math.Sin(steps.Yaw)>.75,"small steps at 62 pixels per second");
+                Check(400-steps.Center.X>=20 && 400-steps.Center.X<=30,"close walking distance");
+                for(int i=1;i<=52;i++) steps.Tick(new Point(400+10*i,300),screen,1,1600+i*16);
+                Check(steps.Run>.85 && 920-steps.Center.X<=52,"close running at 625 pixels per second");
+                double turnStep=0;
+                for(int i=1;i<=40;i++)
+                {
+                    double before=steps.Yaw;
+                    steps.Tick(new Point(920,300+6*i),screen,1,2432+i*16);
+                    turnStep=Math.Max(turnStep,Math.Abs(Math.Atan2(Math.Sin(steps.Yaw-before),Math.Cos(steps.Yaw-before))));
+                }
+                Check(turnStep<.29 && Math.Cos(steps.Yaw)>.95,"smooth quarter turn");
+                Motion trail=new Motion(new Options());
+                Point cursor=pt;
+                int clock=0;
+                trail.Tick(cursor,screen,1,clock);
+                foreach(Point dir in new[]{new Point(1,0),new Point(0,-1),new Point(-1,0),new Point(0,1)})
+                {
+                    for(int i=0;i<40;i++)
+                    {
+                        cursor.Offset(dir.X*5,dir.Y*5);
+                        trail.Tick(cursor,screen,1,clock+=16);
+                    }
+                    Check((cursor.X-trail.Center.X)*dir.X+(cursor.Y-trail.Center.Y)*dir.Y>25,"trail behind "+dir);
+                    for(int i=0;i<55;i++) trail.Tick(cursor,screen,1,clock+=16);
+                    Check((cursor.X-trail.Center.X)*dir.X+(cursor.Y-trail.Center.Y)*dir.Y>=20,"keep arrival side "+dir);
+                    Point parked=trail.Center;
+                    for(int i=0;i<40;i++) trail.Tick(new Point(cursor.X+i%2,cursor.Y),screen,1,clock+=16);
+                    Check(Math.Abs(parked.X-trail.Center.X)<=2 && Math.Abs(parked.Y-trail.Center.Y)<=2,"ignore tiny reversals");
+                }
+                m.Tick(pt, screen, 1, 500);
+                Check(m.Animation == Pose.Idle && pt.X - m.Center.X >= 23 && pt.X - m.Center.X <= 27, "offset from cursor");
+                m.Input(1, 0, pt, 1000, 1); m.Input(2, 0, pt, 1030, 1);
+                m.Tick(pt, screen, 1, 1040); Check(m.Animation == Pose.Tap, "left click");
+                m.Input(1, 0, pt, 1150, 1); m.Input(2, 0, pt, 1170, 1);
+                m.Tick(pt, screen, 1, 1200); Check(m.Animation == Pose.Morph && m.RenderForm == 0, "double click starts as Ditto");
+                m.Tick(pt, screen, 1, 1650); Check(m.Animation == Pose.Morph && m.RenderForm > 0, "morph changes form");
+                m.Input(4, 0, pt, 2300, 1); m.Tick(pt, screen, 1, 2310);
+                Check(m.Animation == Pose.Copy, "right click");
+                m.Input(16, 0, pt, 2400, 1); m.Tick(pt, screen, 1, 2420);
+                Check(m.Animation == Pose.Bubble, "wheel button");
+                m.Input(1, 0, pt, 2500, 1); m.Tick(pt, screen, 1, 3000);
+                Check(m.Animation == Pose.Hold, "hold");
+                Point end = new Point(700, 380);
+                m.Tick(end, screen, 1, 3100); Check(m.Animation == Pose.Drag, "hold to drag");
+                Rectangle work=new Rectangle(0,0,1280,672);
+                foreach(int petSize in new[]{26,36,48,64})
+                {
+                    Motion pet=new Motion(new Options {Size=petSize});
+                    foreach(int button in new[]{0,4,0x400,1})
+                    {
+                        pet.Reset(0);
+                        Point nearBar=new Point(460,670);
+                        pet.Tick(nearBar,screen,1.5,0,work);
+                        if(button!=0) pet.Input(button,120,nearBar,1,1.5);
+                        for(int t=16;t<=800;t+=16)
+                        {
+                            pet.Tick(new Point(460+t/2,718),screen,1.5,t,work);
+                            if(pet.Center.Y+Math.Ceiling(pet.ScaleSize*1.25)>work.Bottom)
+                                throw new InvalidOperationException("taskbar overlaps animation");
+                        }
+                    }
+                    Check(true,"taskbar clearance for follow, split, roll and drag at "+petSize);
+                }
+                Motion edgeDrag=new Motion(new Options());
+                edgeDrag.Tick(pt,screen,1,0);
+                edgeDrag.Input(1,0,pt,5,1);
+                for(int t=10;t<800;t+=10)
+                {
+                    edgeDrag.Tick(new Point(500+t/2,718),screen,1,t);
+                    if(edgeDrag.Center.Y>690 || edgeDrag.Center.Y<0) throw new InvalidOperationException("drag clipping");
+                }
+                Check(edgeDrag.Center.X>900 && edgeDrag.Center.Y<=690,"drag slides along bottom without switching sides");
+                foreach(int stepMs in new[]{8,16,32})
+                {
+                    foreach(int direction in new[]{1,-1})
+                    {
+                        Motion loop=new Motion(new Options());
+                        Point start=new Point(690,360);
+                        loop.Tick(start,screen,1,0);
+                        loop.Input(1,0,start,1,1);
+                        double total=0,peakStretch=0;
+                        for(int t=stepMs;t<=1600;t+=stepMs)
+                        {
+                            double theta=direction*2*Math.PI*t/600;
+                            Point pos=new Point(600+(int)(90*Math.Cos(theta)),360+(int)(90*Math.Sin(theta)));
+                            double lastAngle=loop.DragAngle;
+                            loop.Tick(pos,screen,1,t);
+                            double change=loop.DragAngle-lastAngle;
+                            total+=Math.Atan2(Math.Sin(change),Math.Cos(change));
+                            peakStretch=Math.Max(peakStretch,loop.DragStretch);
+                        }
+                        Check(total*direction>Math.PI*3.5 && peakStretch>.32,"two-way orbit and stretch at "+stepMs+" ms");
+                        for(int t=1600+stepMs;t<3000;t+=stepMs) loop.Tick(pt,screen,1,t);
+                        Check(Math.Abs(loop.DragAngle)<.05 && Math.Abs(loop.DragStretch)<.03,"orbit settles upright");
+                    }
+                }
+                Motion whip=new Motion(new Options());
+                whip.Tick(pt,screen,1,0);
+                whip.Input(1,0,pt,1,1);
+                double gentle=0, hard=0, rotation=0;
+                for(int t=10;t<=1100;t+=10)
+                {
+                    int offset=t<=400 ? t/5 : t<=550 ? 80+2*(t-400) : 380-2*Math.Min(150,t-550);
+                    double priorAngle=whip.DragAngle;
+                    whip.Tick(new Point(pt.X+offset,pt.Y),screen,1,t);
+                    if(t<=400) gentle=Math.Max(gentle,whip.DragStretch);
+                    if(t>=500) hard=Math.Max(hard,whip.DragStretch);
+                    if(t>550)
+                    {
+                        double delta=whip.DragAngle-priorAngle;
+                        rotation+=Math.Atan2(Math.Sin(delta),Math.Cos(delta));
+                    }
+                }
+                Check(hard>.48 && hard>gentle*2,"strong pull stretches farther than gentle pull");
+                Check(Math.Abs(rotation)>2*Math.PI,"hard reversal completes a full turn");
+                Motion pendant=new Motion(new Options());
+                pendant.Tick(pt,screen,1,0);
+                pendant.Input(1,0,pt,10,1);
+                pendant.Tick(new Point(pt.X+4,pt.Y),screen,1,20);
+                Check(pendant.Animation!=Pose.Drag,"tiny click motion is not a drag");
+                for(int t=40;t<=460;t+=20) pendant.Tick(end,screen,1,t);
+                Check(pendant.Center.Y>end.Y+25 && Math.Abs(pendant.Center.X-end.X)<14,"hang under pointer at rest");
+                for(int t=480;t<=1600;t+=20) pendant.Tick(end,screen,1,t);
+                Check(Math.Abs(pendant.DragAngle)<.04 && pendant.Walk<.01,"swing settles when held");
+                for(int t=1620;t<=1740;t+=20) pendant.Tick(new Point(end.X+(t-1600)/2,end.Y),screen,1,t);
+                Check(pendant.DragAngle>.16 && pendant.DragAngle<1.1,"body lags behind a rightward pull");
+                for(int t=1760;t<=1920;t+=20) pendant.Tick(new Point(end.X+70-(t-1740),end.Y),screen,1,t);
+                Check(pendant.DragAngle<-.16,"pendulum swings through reversal");
+                pendant.Input(2,0,pt,1930,1);
+                for(int t=1940;t<=2850;t+=10) pendant.Tick(pt,screen,1,t);
+                Check(!pendant.Down && pendant.Animation==Pose.Idle && Math.Abs(pendant.Center.Y-pt.Y)<30,"release returns to trail");
+                m.Input(2, 0, end, 3140, 1); m.Tick(end, screen, 1, 3150);
+                Check(!m.Down && m.Animation == Pose.Tap, "elastic release");
+                m.Input(0x400, 120, pt, 4000, 1); m.Tick(pt, screen, 1, 4100);
+                Check(m.Backward && m.Animation == Pose.Spin, "scroll up");
+                m.Input(0x400, -120, pt, 4500, 1); m.Tick(pt, screen, 1, 4570);
+                Check(!m.Backward && m.Animation == Pose.Spin, "scroll down");
+                m.Tick(pt, screen, 1, 5700);
+                for(int n=0; n<6; n++) m.Tick(n%2==0?end:pt, screen, 1, 5750 + n*50);
+                Check(m.Animation == Pose.Dizzy, "shake");
+                Point frozen=m.Center;
+                Point destination=new Point(1030,240);
+                for(int t=6016;t<=7216;t+=16)
+                {
+                    m.Tick(destination,screen,1,t);
+                    if(m.Center!=frozen || m.Animation!=Pose.Dizzy) throw new InvalidOperationException("moved during dizziness");
+                }
+                Check(m.Center==frozen,"dizzy stays at trigger position");
+                for(int t=7232;t<=8500;t+=16) m.Tick(destination,screen,1,t);
+                Check(Math.Abs(m.Center.X-destination.X)<40 && Math.Abs(m.Center.Y-destination.Y)<40,"catch up after dizziness");
+                Motion chain=new Motion(new Options());
+                chain.Tick(pt,screen,1,0);
+                chain.Input(4,0,pt,10,1);
+                chain.Tick(pt,screen,1,270);
+                double splitPhase=chain.Phase;
+                chain.Input(4,0,pt,275,1);
+                chain.Tick(pt,screen,1,285);
+                Check(chain.Phase>=splitPhase,"right click continues without restart");
+                for(int t=300;t<600;t+=15) chain.Tick(pt,screen,1,t);
+                Check(chain.Copies==3 && chain.SplitCount>2.9,"third body on second click");
+                for(int t=600;t<1500;t+=100){chain.Input(4,0,pt,t,1);chain.Tick(pt,screen,1,t);}
+                Check(chain.Copies==6 && chain.SplitCount>5.9,"bounded repeated splits");
+                for(int t=1510;t<2800;t+=10) chain.Tick(pt,screen,1,t);
+                Check(chain.Animation==Pose.Idle,"reunite after final click");
+                for(int n=1;n<=130;n++) m.Tick(pt,screen,1,8500 + n*100);
+                Check(m.Animation == Pose.Sleep, "sleep");
+                m.Tick(end, screen, 1, 21520);
+                Check(m.Animation == Pose.Right, "wake and move");
+                prefs.DoubleClick = false;
+                m.Input(1,0,pt,22500,1);m.Input(2,0,pt,22550,1);
+                m.Input(1,0,pt,22600,1);m.Input(2,0,pt,22650,1);
+                m.Tick(pt,screen,1,20200); Check(m.Animation==Pose.Tap, "double click disabled");
+                Rectangle left = new Rectangle(-1920, -230, 1920, 1080);
+                m.Tick(new Point(-2, -226), left, 1.5, 20300);
+                Check(left.Contains(m.Center) && m.Center.X < -36 && m.Center.Y >= -190 && m.ScaleSize == 54,
+                    "negative monitor coordinates, edge flip and DPI");
+                foreach (int step in new int[] { 8, 16, 32 })
+                {
+                    Motion chase = new Motion(new Options());
+                    chase.Tick(pt,screen,1,0);
+                    int target = chase.Center.X + 256, peak = 0;
+                    for (int t=step; t<=1408; t+=step)
+                    {
+                        chase.Tick(new Point(pt.X+Math.Min(t,256),pt.Y),screen,1,t);
+                        peak=Math.Max(peak,chase.Center.X-target);
+                    }
+                    Check(peak>=2 && peak<=12 && chase.Center.X==target, "bounded stop rebound at "+step+" ms");
+                    double look=0;
+                    for (int t=1408+step; t<=6000; t+=step)
+                    {
+                        chase.Tick(new Point(pt.X+256,pt.Y),screen,1,t);
+                        look=Math.Max(look,Math.Abs(chase.HeadYaw));
+                    }
+                    Check(look>.78 && chase.Center.X==target, "idle glance without drift");
+                }
+                Motion rolling=new Motion(new Options()), slow=new Motion(new Options());
+                int sounds=0;
+                rolling.Sound=delegate(string key){ if(key=="spin") sounds++; };
+                double phase=0,fastTurns=0,slowTurns=0,prevSlow=0;
+                for(int t=0;t<2400;t+=10)
+                {
+                    if(t%30==0) rolling.Input(0x400,120,pt,t,1);
+                    if(t%120==0) slow.Input(0x400,30,pt,t,1);
+                    rolling.Tick(pt,screen,1,t);
+                    slow.Tick(pt,screen,1,t);
+                    double step=(rolling.Phase-phase+1)%1;
+                    if(step>.035) throw new InvalidOperationException("wheel phase jump");
+                    fastTurns+=step;
+                    slowTurns+=(slow.Phase-prevSlow+1)%1;
+                    prevSlow=slow.Phase;
+                    phase=rolling.Phase;
+                }
+                Check(fastTurns>slowTurns*1.6 && slowTurns>2 && sounds==1,"wheel intensity controls rate without restarting");
+                rolling.Input(0x400,-120,pt,2400,1);
+                rolling.Tick(pt,screen,1,2410);
+                Check(rolling.Backward && (rolling.Phase-phase+1)%1<.06,"inertia on reversal");
+                for(int t=2420;t<=2550;t+=10) rolling.Tick(pt,screen,1,t);
+                Check(!rolling.Backward && rolling.Animation==Pose.Spin,"reverse while rolling");
+                for(int t=2560;t<=3100;t+=10) rolling.Tick(pt,screen,1,t);
+                Check(rolling.Animation==Pose.Idle,"no scroll backlog");
+                Motion single=new Motion(new Options());
+                single.Tick(pt,screen,1,0);
+                single.Input(0x400,120,pt,10,1);
+                single.Tick(pt,screen,1,75);
+                Check(Math.Abs(single.Tuck-.5)<.001,"classic 130 ms tuck");
+                for(int t=80;t<=700;t+=10) single.Tick(pt,screen,1,t);
+                Check(single.Animation==Pose.Idle && single.Tuck==0 && single.Squish==0,"classic upright finish");
+                Motion quiet=new Motion(new Options());
+                double first=0, second=0;
+                for(int t=0;t<12500;t+=16)
+                {
+                    quiet.Tick(pt,screen,1,t);
+                    double energy=Math.Abs(quiet.IdleHop)+Math.Abs(quiet.IdleLean)+Math.Abs(quiet.IdleStretch);
+                    if(t<4200 && energy>.001) throw new InvalidOperationException("premature gesture");
+                    if(t<7000) first=Math.Max(first,energy);
+                    else if(t<11000) second=Math.Max(second,energy);
+                }
+                Check(first>.45 && second>.45,"two expressive idle gestures");
+                quiet.Tick(pt,screen,1,12512);
+                Check(quiet.Animation==Pose.Sleep && Math.Abs(quiet.IdleHop)+Math.Abs(quiet.IdleLean)+Math.Abs(quiet.IdleStretch)<.001,"settled before sleep");
+                for(int t=12528;t<=18000;t+=16) quiet.Tick(end,screen,1,t);
+                quiet.Input(1,0,end,18001,1);
+                quiet.Input(2,0,end,18002,1);
+                quiet.Tick(end,screen,1,18016);
+                Check(quiet.Animation==Pose.Tap,"click takes priority over idle gesture");
+                Motion leap=new Motion(new Options());
+                Point far=new Point(960,390);
+                for(int t=0;t<=800;t+=16) leap.Tick(pt,screen,1,t);
+                int origin=leap.Center.X;
+                for(int t=816;t<=896;t+=16) leap.Tick(far,screen,1,t);
+                Check(leap.Squish<-.25 && leap.Center.X-origin<55 && leap.HeadYaw>.5,"look and gather before a long chase");
+                for(int t=912;t<=1040;t+=16) leap.Tick(far,screen,1,t);
+                Check(leap.Air>.95 && leap.Center.X-origin>180 && leap.Center.X-origin<360,"travel during flight");
+                for(int t=1056;t<=1168;t+=16) leap.Tick(far,screen,1,t);
+                Check(leap.Squish<-.22 && leap.Air==0,"compress at touchdown");
+                for(int t=1184;t<=1584;t+=16) leap.Tick(far,screen,1,t);
+                Check(leap.Center.X==origin+360,"land beside pointer");
+                Motion interrupt=new Motion(new Options());
+                interrupt.Tick(pt,screen,1,0);
+                interrupt.Tick(far,screen,1,16);
+                interrupt.Input(1,0,far,32,1);
+                interrupt.Tick(pt,screen,1,48);
+                Check(interrupt.Animation==Pose.Drag && interrupt.Air==0 && interrupt.Squish==0,"drag cancels chase");
+                Motion glide=new Motion(new Options());
+                long ms=0;
+                for(int i=0;i<40;i++) glide.Tick(new Point(800,600-i*9),screen,1,ms+=16);
+                Check(Math.Cos(glide.Yaw)<-.88 && glide.Run>.28,"upward travel presents the back");
+                bool led=false;
+                for(int i=0;i<36;i++)
+                {
+                    glide.Tick(new Point(800+i*6,249),screen,1,ms+=16);
+                    if (Math.Abs(glide.Yaw-glide.HeadYaw)>.14) led=true;
+                }
+                Check(led && Math.Sin(glide.Yaw)>.94,"head leads body through quarter turn");
+                for(int i=0;i<60;i++)glide.Tick(new Point(1010,249),screen,1,ms+=16);
+                Check(Math.Cos(glide.Yaw)>.74 && glide.Walk<.02,"settle to rest");
+                Point last=glide.Center;
+                double largestStep=0;
+                for(int i=1011;i<1280;i++)
+                {
+                    glide.Tick(new Point(i,249),screen,1,ms+=16);
+                    largestStep=Math.Max(largestStep,Math.Abs(last.X-glide.Center.X));
+                    last=glide.Center;
+                }
+                Check(glide.Run<.02 && largestStep<5 && last.X<1250,"smooth screen edge avoidance");
+
+                using (Assets assets = new Assets())
+                {
+                    Check(assets.Previews.Size == new Size(64,640) && assets.Toys.Size == new Size(128,32), "atlas sizes");
+                    for(int i=0; i<10; i++) Check(assets.Sprites(i).Size == new Size(1536,768), "animation strip " + i);
+                    foreach (string k in "tap copy bubble morph hold drag spin dizzy sleep ui".Split(' ')) assets.LoadSound(k);
+                    Check(assets.TrayIcon.Width >= 16, "audio resources and tray icon");
+                    prefs.FormIndex = 0;
+                    prefs.DoubleClick = true;
+                    using (PetPanel panel = new PetPanel(prefs, assets.Previews, delegate {}, delegate(int i) {}, delegate {}, delegate {}))
+                    {
+                        panel.RefreshState();
+                        Check(panel.Controls.Count >= 27, "settings and form buttons");
+#if TEST
+                        using (Bitmap b = new Bitmap(panel.Width,panel.Height))
+                        {
+                            panel.DrawToBitmap(b, panel.ClientRectangle);
+                            foreach (Control control in panel.Controls) control.DrawToBitmap(b, control.Bounds);
+                            b.Save(@"obj\panel.png",ImageFormat.Png);
+                        }
+#endif
+                    }
+                    using (MouseSource source = new MouseSource())
+                    using (SpriteLayer surface = new SpriteLayer())
+                    {
+                        Check(source.Registered, "mouse input registration");
+                        source.Listen(false);
+                        Check(!source.Registered, "pause releases input");
+#if TEST
+                        if (Environment.GetEnvironmentVariable("DITTO_TEST_CURSOR") == "1")
+                        {
+                            using (CursorMode visibility = new CursorMode(source.Handle))
+                            {
+                                Point pointer;
+                                Check(MouseSource.Position(out pointer), "cursor position available before test");
+                                string failure = visibility.Update(true,false,true,pointer,1);
+                                Check(failure == null, failure ?? "recovery hotkey available");
+                                bool positionOk = false, hidden = false;
+                                try
+                                {
+                                    for (int i=0;i<120;i++)
+                                    {
+                                        System.Threading.Thread.Sleep(20);
+                                        failure = visibility.Update(true,true,true,pointer,1);
+                                        if (failure != null || visibility.Hidden) break;
+                                    }
+                                    hidden = visibility.Hidden;
+                                    positionOk = MouseSource.Position(out pointer);
+                                }
+                                finally { visibility.Reveal(); }
+                                Check(hidden && failure == null, failure ?? "hide with live recovery helper");
+                                Check(positionOk, "pointer position available during hide");
+                                Check(!visibility.Hidden && MouseSource.Position(out pointer), "restore on settings or pause");
+                            }
+                        }
+#endif
+                        int flags = GetWindowLong(surface.Handle,-20);
+                        Check((flags & SpriteLayer.LayerFlags) == SpriteLayer.LayerFlags, "click-through, topmost, non-activating flags");
+                        Point center = new Point(Screen.PrimaryScreen.Bounds.Left + 42, Screen.PrimaryScreen.Bounds.Top + 42);
+                        IntPtr before = GetForegroundWindow();
+                        Graphics g = surface.Begin(64);
+                        g.DrawImage(assets.Sprites(0), new Rectangle(0,0,64,64),0,0,64,64,GraphicsUnit.Pixel);
+                        surface.Present(center,100);
+                        bool shown = surface.Visible;
+                        bool hit = WindowFromPoint(center) == surface.Handle;
+                        bool focused = GetForegroundWindow() != before;
+#if TEST
+                        using(ContextMenuStrip testMenu=new ContextMenuStrip())
+                        {
+                            testMenu.Items.Add("Ditto Cursor");
+                            testMenu.Show(new Point(center.X-10,center.Y-10));
+                            Application.DoEvents();
+                            Check(Above(testMenu.Handle,surface.Handle),"popup starts above pet");
+                            Rectangle hitArea=new Rectangle(center.X-2,center.Y-2,5,5);
+                            Check(!surface.CoveringWindow(hitArea).IsEmpty,"detect hover popup without right click");
+                            IntPtr focus=GetForegroundWindow();
+                            surface.Raise();
+                            Check(Above(surface.Handle,testMenu.Handle) && focus==GetForegroundWindow()
+                                && WindowFromPoint(center)!=surface.Handle,"above popup without taking focus or clicks");
+                            Check(surface.CoveringWindow(hitArea).IsEmpty,"pointer no longer covered");
+                            testMenu.Close();
+                        }
+#endif
+                        surface.Hide();
+                        Check(shown && !hit && !focused, "real layered window hit testing and focus preservation");
+                    }
+                    using (DesktopArt art = new DesktopArt(assets, prefs))
+                    {
+                        prefs.Toys = true;
+                        Rectangle area = Screen.PrimaryScreen.Bounds;
+                        Point center = new Point(area.Left+80,area.Top+90);
+                        m.Reset(21000);
+                        for (int i=0; i<10; i++)
+                        {
+                            long time = 21000 + i*1400;
+                            m.Choose(i,time);
+                            m.Tick(center,area,1,time+580);
+                            art.Render(m);
+                        }
+                        art.UpdateItems(new Point(area.Left + 34,area.Top + area.Height/4),area,1,m,37000);
+                        art.Hide();
+                        Check(prefs.FormIndex == 6, "four desktop props and contact transformation");
+                        prefs.Style=1;
+                        m.Tick(center,area,1,37070); art.Render(m); art.Hide();
+                        Check(prefs.Sculpted, "glossy style");
+                        prefs.Style=0;
+                        m.Tick(center,area,1,37100); art.Render(m); art.Hide();
+                        Check(!prefs.Sculpted,"legacy pixel style");
+                    }
+                }
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex);
+                return 1;
+            }
+        }
+    }
+}

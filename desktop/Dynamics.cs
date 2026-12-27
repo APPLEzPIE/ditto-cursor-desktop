@@ -1,0 +1,151 @@
+using System;
+using System.Drawing;
+
+namespace DittoDesktop
+{
+    internal sealed partial class Motion
+    {
+        internal double Time, Phase, Beat, Walk, Run, Yaw, HeadYaw, Pitch, Spring, Turn, Flop, Curl, Clearance;
+        internal bool Rebound, Resting;
+        private double walkV, runV, yawV, headV, pitchV, springV, turnV, flopV, curlV;
+        private double heading, envelope, oldSpeed, oldElevation, inputX, inputY;
+        private long nextRest, gestureAt;
+        private int gesture = -1;
+        private double hopV, leanV, stretchV;
+        internal double IdleHop, IdleLean, IdleStretch;
+
+        // Leave the initial glance and the sleep transition free of other gestures.
+        private void IdleGesture(long now, double dt, bool reset)
+        {
+            if (reset)
+            {
+                gestureAt = 0;
+                IdleHop = IdleLean = IdleStretch = hopV = leanV = stretchV = 0;
+            }
+            bool quiet = action == Pose.Idle && !Down && now-lastInput >= 4200;
+            if (!quiet) gestureAt = 0;
+            else if (now-lastInput < 10000 && (gestureAt == 0 || now-gestureAt >= 3200))
+            {
+                gestureAt = now + random.Next(100,750);
+                gesture = (gesture+1+random.Next(gesture<0 ? 4 : 3))%4;
+            }
+            double t = quiet ? Clamp((now-gestureAt)/1550.0,0,1) : 0;
+            double wave = Math.Sin(Math.PI*t);
+            double weight = wave*wave;
+            double hop = 0, lean = 0, stretch = 0;
+            switch (gesture)
+            {
+                case 0: // Two bounces with a softer second landing.
+                    hop = Math.Max(0,Math.Sin(4*Math.PI*t-1.6))*(1-.35*t);
+                    stretch = .5*hop-.42*weight;
+                    break;
+                case 1: lean = weight*Math.Sin(4*Math.PI*t); break;
+                case 2: stretch = weight; lean = -.4*weight; break;
+                case 3: stretch = -.75*weight; lean = .8*weight; break;
+            }
+            SpringStep(ref IdleHop,ref hopV,hop,dt,32,.74);
+            SpringStep(ref IdleLean,ref leanV,lean,dt,24,.78);
+            SpringStep(ref IdleStretch,ref stretchV,stretch,dt,26,.75);
+            if (quiet && t>0 && t<1) Resting=false;
+        }
+
+        static double Clamp(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
+        static double Ease(double t) { t=Clamp(t,0,1);return t*t*(3-2*t); }
+        static double Angle(double a) { return Math.Atan2(Math.Sin(a),Math.Cos(a)); }
+
+        // An exact damped oscillator. dt is measured in seconds, independent of display refresh.
+        static void SpringStep(ref double v, ref double dv, double target, double dt, double f, double damping)
+        {
+            double d = v-target, k=f*damping, w=f*Math.Sqrt(1-damping*damping);
+            double decay = Math.Exp(-k*dt), a = Math.Cos(w*dt), b = Math.Sin(w*dt)/w;
+            v = target + decay*(d*a+(dv+k*d)*b);
+            dv = decay*(dv*a-(f*f*d+k*dv)*b);
+        }
+
+        internal void Integrate(Point p, long now, double dpi, double dt, bool reset, int dx, int dy)
+        {
+            Time = now*.001;
+            Phase = action==Pose.Spin ? rollTurns-Math.Floor(rollTurns) : until == long.MaxValue ? Math.Max(0,now-actionStart)*.001 : Clamp((double)(now-actionStart)/Math.Max(1,until-actionStart),0,1);
+            if (reset)
+            {
+                Yaw = HeadYaw = -.18; heading = 0;
+                yawV=headV=walkV=runV=pitchV=springV=turnV=flopV=curlV=0;
+                Walk=Run=Pitch=Spring=Turn=Flop=Curl=envelope=oldSpeed=oldElevation=inputX=inputY=0;
+            }
+
+            double follow=1-Math.Exp(-dt*19);
+            inputX+=(dx/Math.Max(dt,.006)/dpi-inputX)*follow;
+            inputY+=(dy/Math.Max(dt,.006)/dpi-inputY)*follow;
+            double speed=Math.Sqrt(inputX*inputX+inputY*inputY);
+            double distance = Math.Sqrt((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y))/dpi;
+            double activity = 1 - Ease((now-lastMove-80)/225.0);
+            bool locomotion = action == Pose.Idle;
+            if (speed>18 && (activity>0 || speed>150))
+            {
+                // In screen space, up means away from us. Unwrap before filtering across ±pi.
+                double aim = Math.Atan2(inputX,inputY);
+                heading += Angle(aim-heading) * (1-Math.Exp(-dt*40));
+            }
+            if (speed>50 || activity>.4) nextRest = now+700;
+            Resting = now > nextRest && Math.Abs(headV)+Math.Abs(yawV)<.3 && Math.Abs(curlV)<.1;
+            double speed01 = Clamp(speed/920,0,1);
+            double chase = 1-Ease((now-chaseStart-250)/160.0);
+            double weight = locomotion ? Ease((speed-6)/67.0)*(1-chase) : 0;
+            SpringStep(ref Walk,ref walkV,weight,dt,23,.85);
+            SpringStep(ref Run,ref runV,locomotion?Ease((speed-185)/400)*(1-chase):0,dt,18,.84);
+            double bodySpeed = Math.Sqrt(vx*vx+vy*vy)/dpi;
+            // Lengthen the stride at a gallop, keeping the phase continuous.
+            double stride = (58+65*Ease((speed-65)/175)+68*Run)*Math.Sqrt(options.Size/36.0);
+            double rate = Clamp((.55*bodySpeed+.45*speed)/stride, .88, 3.8);
+            Beat = (Beat + dt * 2*Math.PI*rate*Clamp(Walk*1.55,0,1)) % (2*Math.PI);
+
+            double curious = locomotion && !Down ? Ease((speed-4)/12)*(1-Ease((speed-20)/35))*activity : 0;
+            double targetWeight=locomotion?Math.Max(chase,Ease((speed-7)/48)*activity*(1-.78*curious)):0;
+            envelope += (targetWeight-envelope)*(1-Math.Exp(-dt*(targetWeight>envelope?28:11)));
+            bool active = envelope>.21;
+            double rest = .24*Math.Sin(Time*1.14)+.12*Math.Sin(Time*2.18);
+            if (distance>5) rest += action==Pose.Spin ? -.24 : .24*Clamp((p.X-x)/(dpi*32),-1,1);
+            // Look back toward the pointer, then stretch before settling down.
+            double idle = (now-lastInput)*.001;
+            double glance = action==Pose.Idle && !Down ? Ease((idle-2.6)/.32)*(1-Ease((idle-3.48)/.55)) : 0;
+            // Track tiny movements with the face and glance back after landing.
+            double checkBack=Ease((now-chaseStart-380)/170.0)*(1-Ease((now-chaseStart-830)/350.0));
+            if (action==Pose.Idle && !Down) glance=Math.Max(glance,Math.Max(.8*curious,checkBack));
+            IdleGesture(now,dt,reset);
+            if (reset) Yawn=yawnV=0;
+            double sleepy=action==Pose.Idle && !Down ? Ease((idle-10.45)/.68)*(1-Ease((idle-11.65)/.74)) : 0;
+            SpringStep(ref Yawn,ref yawnV,sleepy,dt,16,.85);
+            rest += (Clamp((p.X-x)/ScaleSize,-1,1)*1.24-rest)*glance;
+            if (action==Pose.Sleep) rest=-.28;
+            if (action!=Pose.Idle) rest *= .45;
+            if (envelope<.01 && speed<14 && chase==0) heading=Yaw;
+            double requested = Yaw+Angle(rest-Yaw)*(1-envelope)+Angle(heading-Yaw)*envelope;
+            // Eyes anticipate the cursor; the torso takes the bend on its own path.
+            double travelYaw=Math.Atan2(vx,vy);
+            double bend=Clamp(Angle(travelYaw-heading),-.95,.95);
+            double align=envelope*Ease((bodySpeed-30)/110)*(1-chase);
+            double delta = action==Pose.Spin ? Angle(requested-Yaw) : Clamp(Angle(requested-Yaw+.68*align*bend),-1.12,1.12);
+            double headDelta = Angle(requested-HeadYaw);
+            if (Math.Abs(headDelta)>2.65 && headDelta*delta<0) headDelta += 2*Math.PI*Math.Sign(delta);
+            SpringStep(ref HeadYaw,ref headV,HeadYaw+headDelta,dt,active?26:13,.79);
+            SpringStep(ref Yaw,ref yawV,Yaw+delta,dt,active?(action==Pose.Spin?17:16):10,action==Pose.Spin?.77:.86);
+            Yaw=Angle(Yaw);
+            HeadYaw=Yaw+Clamp(Angle(HeadYaw-Yaw),-.66,.66);
+            SpringStep(ref Turn,ref turnV,Clamp(yawV*.075,-1,1),dt,22,.62);
+
+            double bounce = Math.Cos(Beat*2);
+            double launch = Clamp((speed01-oldSpeed)/Math.Max(.01,dt)*.075,-1,1);
+            oldSpeed = speed01;
+            double stress = (Walk*.48+Run*.28)*bounce + launch*1.03*(1-chase);
+            if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
+            if (action==Pose.Hold) stress=-.8;
+            SpringStep(ref Spring,ref springV,stress,dt,28,.48);
+            double elevation = Walk*Math.Sin(Beat*2) + Spring*.62;
+            double force = (elevation-oldElevation)/Math.Max(dt,.012);
+            oldElevation=elevation;
+            SpringStep(ref Flop,ref flopV,Clamp(.06*force+.38*launch,-1,1),dt,22,.4);
+            SpringStep(ref Pitch,ref pitchV,.26*Run+.11*Walk+.26*launch+.08*Spring-.23*glance-.32*IdleStretch-.34*Yawn,dt,19,.55);
+            SpringStep(ref Curl,ref curlV,action==Pose.Sleep ? 1 : 0,dt,action==Pose.Sleep ? 6 : 13,.74);
+        }
+    }
+}

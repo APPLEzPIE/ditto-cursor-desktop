@@ -1,0 +1,477 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace DittoDesktop
+{
+    // These values are the row offsets in export.cjs. Each group has 24 frames.
+    internal enum Pose { Idle, Right, Left, Tap, Copy, Bubble, Morph, Hold, Drag, Spin, Dizzy, Sleep }
+
+    internal sealed partial class Motion
+    {
+        private readonly Options options;
+        private readonly Random random = new Random();
+        private Point prev, press, lastTap, turnPoint;
+        private double previousDx, previousDy, travel, vx, vy, x, y;
+        private int turns;
+        private long lastTurn, firstTurn, shakeTime = -5000, lastInput, lastTapTime = -10000, pressedAt;
+        private long lastMove = -10000, actionStart, lastTick, until;
+        private bool positioned;
+        private int oldForm;
+        private Pose action;
+        private readonly int doubleTime;
+        private readonly Size doubleSize;
+        internal Action<string> Sound;
+        internal Action FormChanged;
+        internal int ScaleSize { get; private set; }
+        internal int Frame { get; private set; }
+        internal Pose Animation { get; private set; }
+        internal bool Backward { get; private set; }
+        internal Point Center { get; private set; }
+        internal bool Down { get; private set; }
+        internal bool AtRest { get { return (Animation == Pose.Idle || Animation == Pose.Sleep) && Resting; } }
+        internal int RenderForm { get { return Animation == Pose.Morph && Phase < .46 ? oldForm : options.FormIndex; } }
+        internal bool Busy { get { return Down || action != Pose.Idle; } }
+        internal double DragAngle, DragStretch;
+        internal Point Grip;
+        internal bool Dropping { get { return Animation==Pose.Tap && dropped; } }
+        private bool dropped;
+        private double swingV, dragStretchV, handX, handY, tilt;
+        private long flipStart=-1000;
+        private int flipDirection;
+        private Point releasePoint;
+
+        internal Motion(Options prefs)
+        {
+            options = prefs;
+            doubleTime = SystemInformation.DoubleClickTime;
+            doubleSize = SystemInformation.DoubleClickSize;
+        }
+
+        internal void Reset(long now)
+        {
+            Down = false; action = Pose.Idle; positioned = false;
+            lastInput = now; lastTapTime = lastMove = -10000; turns = 0;
+            previousDx = previousDy = 0; travel = 0;
+        }
+
+        private void Play(Pose next, long now, int duration)
+        {
+            actionStart = now;
+            dropped=next==Pose.Tap && action==Pose.Drag;
+            if (next==Pose.Tap) Rebound=action==Pose.Hold || dropped;
+            if (dropped) { releasePoint=Center; duration=530; vx=vy=0; }
+            if (next==Pose.Drag)
+            {
+                DragAngle=DragStretch=swingV=dragStretchV=handX=handY=tilt=0;
+                flipStart=-1000;
+            }
+            action = next;
+            until = duration == 0 ? long.MaxValue : now + duration;
+            if (Sound != null && next != Pose.Idle) Sound(next.ToString().ToLowerInvariant());
+        }
+
+        internal void Choose(int index, long now)
+        {
+            if (index < 0)
+            {
+                index = random.Next(9);
+                if (index >= options.FormIndex) index++;
+            }
+            if (index > 9) return;
+            Down = false;
+            oldForm = options.FormIndex;
+            options.FormIndex = index;
+            lastInput = now; lastTapTime = -10000;
+            Play(Pose.Morph, now, 900);
+            if (FormChanged != null) FormChanged();
+        }
+
+        internal void Input(int flags, int wheel, Point p, long now, double dpi)
+        {
+            if (action==Pose.Dizzy && now<until) return;
+            lastInput = now;
+            if ((flags & 1) != 0)
+            {
+                Down = true;
+                press = p;
+                pressedAt = now;
+                action = Pose.Idle;
+            }
+            if ((flags & 2) != 0 && Down)
+            {
+                Down = false;
+                if (action == Pose.Drag || action == Pose.Hold || now - pressedAt > 435 || Distance(p, press) > 7 * dpi)
+                {
+                    lastTapTime = -10000;
+                    Play(Pose.Tap, now, 380);
+                }
+                else if (options.DoubleClick && now - lastTapTime < doubleTime &&
+                    Math.Abs(p.X - lastTap.X) <= Math.Max(doubleSize.Width, 5 * dpi) &&
+                    Math.Abs(p.Y - lastTap.Y) <= Math.Max(doubleSize.Height, 5 * dpi))
+                {
+                    Choose(-1, now);
+                }
+                else
+                {
+                    lastTap = p; lastTapTime = now;
+                    Play(Pose.Tap, now, 630);
+                }
+            }
+            if (Down) return;
+            if ((flags & 0xc14) != 0) lastTapTime = -10000;
+            if ((flags & 4) != 0)
+            {
+                if(action!=Pose.Copy || now>=until)
+                {
+                    Play(Pose.Copy,now,1250);
+                    Copies=1; SplitCount=1; splitVelocity=0;
+                }
+                else if(Sound!=null) Sound("copy");
+                if(Copies<6) Copies++;
+                lastSplit=now;
+                until=now+1250;
+            }
+            if ((flags & 16) != 0) Play(Pose.Bubble, now, 1480);
+            if ((flags & 0xc00) != 0 && wheel != 0)
+            {
+                if (action==Pose.Spin) AdvanceRoll(now);
+                if (action!=Pose.Spin)
+                {
+                    Play(Pose.Spin,now,0);
+                    rollTick=now;
+                    rollTurns=rollSpeed=wheelRate=0;
+                    Backward=wheel>0; Tuck=0;
+                }
+                lastWheel=now;
+                wheelSign=Math.Sign(wheel);
+                wheelRate=Math.Min(5250,wheelRate+Math.Min(600,Math.Abs(wheel))/.14);
+            }
+        }
+
+        private long lastSplit;
+        internal int Copies;
+        internal double SplitCount, SplitKick;
+        private double splitVelocity;
+        private long lastWheel, rollTick;
+        private int wheelSign;
+        private double rollTurns, rollSpeed, wheelRate;
+        internal double Tuck;
+
+        // Integrate between both raw inputs and frames so touchpads and notched wheels
+        // can reverse mid-turn without reflecting or restarting the pose.
+        private void AdvanceRoll(long now)
+        {
+            if (now-rollTick>800) { action=Pose.Idle; return; }
+            while (rollTick<now)
+            {
+                long ms=Math.Min(10,now-rollTick);
+                double dt=ms*.001;
+                rollTick+=ms;
+                wheelRate*=Math.Exp(-dt/.14);
+                bool finish=rollTick-lastWheel>160;
+                double target=wheelSign*(finish ? 3.25 : 1.15+1.85*Clamp((wheelRate-250)/4250,0,1));
+                rollSpeed+=(target-rollSpeed)*(1-Math.Exp(-dt/.065));
+                Backward=rollSpeed>0;
+                double before=rollTurns;
+                rollTurns+=rollSpeed*dt;
+                if (finish && (Math.Floor(before)!=Math.Floor(rollTurns)))
+                {
+                    action=Pose.Idle;
+                    Tuck=0;
+                    return;
+                }
+                double remaining=wheelSign>0 ? Math.Floor(rollTurns)+1-rollTurns : rollTurns-Math.Floor(rollTurns);
+                Tuck=Ease((rollTick-actionStart)/130.0)*(finish ? Ease(remaining/.36) : 1);
+            }
+        }
+        private static double Distance(Point p, Point q)
+        {
+            double dx = (double)p.X - q.X, dy = (double)p.Y - q.Y;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        private void Shake(Point p, long now, double dpi)
+        {
+            double step = Distance(p, turnPoint);
+            if (step < 19 * dpi) return;
+            double dx = p.X - turnPoint.X, dy = p.Y - turnPoint.Y;
+            double dot = dx * previousDx + dy * previousDy;
+            if (now - lastTurn > 235 || now - firstTurn > 740)
+            {
+                turns = 0; travel = 0; firstTurn = now;
+            }
+            else if (dot < -.62 * step * Math.Sqrt(previousDx * previousDx + previousDy * previousDy)) turns++;
+            previousDx = dx; previousDy = dy; lastTurn = now;
+            travel += step;
+            turnPoint = p;
+            if (turns >= 3 && travel > 250 * dpi && now - shakeTime > 1700)
+            {
+                shakeTime = now; turns = 0; travel = 0;
+                Play(Pose.Dizzy, now, 1550);
+            }
+        }
+
+        private static int Limit(double v, int a, int b)
+        {
+            return (int)Math.Round(Math.Max(a, Math.Min(v, b)));
+        }
+
+        private long chaseStart = -5000, readyUntil = -1;
+        internal double Air, Squish, Yawn;
+        private double yawnV;
+
+        // Only pounce on a burst from rest. Keep tracking the live goal in flight.
+        private void Chase(Point p, long now, bool reset, double gap, ref double freq, ref double damping)
+        {
+            Air = Squish = 0;
+            if (reset || Down || (action!=Pose.Idle && action!=Pose.Sleep))
+            {
+                chaseStart = -5000;
+                readyUntil = -1;
+                return;
+            }
+            if (p!=prev && now-lastMove>420) readyUntil = now+155;
+            if (p!=prev && now<=readyUntil && gap>115 && now-chaseStart>950)
+            {
+                chaseStart=now;
+                readyUntil=-1;
+            }
+            double t=(now-chaseStart)*.001;
+            if (t>=.58) return;
+            if (t<.10 && gap<22) { chaseStart=-5000; return; }
+            double flight=Clamp((t-.10)/.235,0,1);
+            Air=4*flight*(1-flight);
+            double load=Ease(t/.075)*(1-Ease((t-.085)/.065));
+            double impact=Ease((t-.30)/.06)*(1-Ease((t-.36)/.075));
+            double rebound=Ease((t-.38)/.07)*(1-Ease((t-.45)/.13));
+            Squish=-.32*load+.19*Air-.29*impact+.105*rebound;
+            if (t<.10) freq=3;
+            else if (t<.335)
+            {
+                freq=Clamp(freq,17,23);
+                damping=.91;
+            }
+        }
+
+        // Retain a short section of the actual pointer path, measured in pixels
+        // rather than frames. A corner stays in the path until the pet reaches it.
+        private readonly System.Collections.Generic.List<Point> path = new System.Collections.Generic.List<Point>();
+        private int SampleTrail(double remaining,out double tx,out double ty)
+        {
+            for(int i=path.Count-1;i>0;i--)
+            {
+                Point a=path[i], b=path[i-1];
+                double segment=Distance(a,b);
+                if(remaining<=segment)
+                {
+                    tx=a.X+(b.X-a.X)*remaining/segment;
+                    ty=a.Y+(b.Y-a.Y)*remaining/segment;
+                    return i-1;
+                }
+                remaining-=segment;
+            }
+            tx=path[0].X; ty=path[0].Y;
+            return 0;
+        }
+
+        private Point TrailTarget(Point p, Rectangle area, double dpi, int radius, bool reset)
+        {
+            double length=options.FollowDistance*dpi;
+            double lift=Math.Min(.115*ScaleSize,.17*length);
+            if(reset)
+            {
+                path.Clear();
+                path.Add(new Point(p.X-(int)Math.Ceiling(50*dpi*1.45),p.Y));
+                path.Add(p);
+            }
+            Point latest=path[path.Count-1];
+            if(Distance(p,latest)>=3*dpi) path.Add(p);
+            else p=latest;
+
+            // Average two points across a bend, preserving straight-line spacing.
+            double nearX,nearY,farX,farY;
+            SampleTrail(.55*length,out nearX,out nearY);
+            SampleTrail(1.45*length,out farX,out farY);
+            double unusedX,unusedY;
+            int oldest=SampleTrail(1.45*50*dpi,out unusedX,out unusedY);
+            if(oldest>0) path.RemoveRange(0,oldest);
+            double tx=(nearX+farX)*.5, ty=(nearY+farY)*.5;
+            // Bend around a reversal on the inside of the turn.
+            double separation=Math.Sqrt((tx-p.X)*(tx-p.X)+(ty-p.Y)*(ty-p.Y));
+            double arc=1-Ease(separation/length);
+            Point back=path[path.Count-2];
+            double span=Distance(p,back);
+            tx+=arc*.82*length*(p.Y-back.Y)/span;
+            ty-=lift+arc*.82*length*(p.X-back.X)/span;
+            double edge=radius+length;
+            double left=Ease((area.Left+edge-p.X)/edge), right=Ease((p.X-area.Right+edge)/edge);
+            double top=Ease((area.Top+edge-p.Y)/edge), bottom=Ease((p.Y-area.Bottom+edge)/edge);
+            tx+=(p.X+length-tx)*left+(p.X-length-tx)*right;
+            ty+=(p.Y+length-ty)*top+(p.Y-length-ty)*bottom;
+            return new Point(Limit(tx,area.Left+radius,area.Right-radius),Limit(ty,area.Top+radius,area.Bottom-radius));
+        }
+
+        // A moving support drives the swing. A sudden reversal supplies a larger
+        // impulse than steady travel, and the vertical stretch settles separately.
+        private void Swing(Point p, Rectangle area, int radius, double dpi, double dt,
+            long now, ref int goalX, ref int goalY)
+        {
+            if(action==Pose.Drag)
+            {
+                Grip=p;
+                double elapsed=Math.Max(.008,dt);
+                // Filter pointer velocity in logical pixels per second. A hard
+                // reversal of a sustained pull adds one turn in the release direction.
+                double sx=Clamp((p.X-prev.X)/(dpi*elapsed),-2600,2600);
+                double sy=Clamp((p.Y-prev.Y)/(dpi*elapsed),-2600,2600);
+                double prior=Math.Sqrt(handX*handX+handY*handY);
+                double raw=Math.Sqrt(sx*sx+sy*sy);
+                if(prior>1050 && raw>1100 && sx*handX+sy*handY<-.8*prior*raw && now-flipStart>540)
+                {
+                    flipStart=now;
+                    flipDirection=Math.Sign(Math.Abs(handX)>Math.Abs(handY) ? -handX : handY);
+                }
+                double filter=1-Math.Exp(-elapsed*30);
+                handX+=(sx-handX)*filter;
+                handY+=(sy-handY)*filter;
+                double speed=Math.Sqrt(handX*handX+handY*handY);
+                double impulse=Clamp(Math.Abs(speed-prior)/elapsed/24000,0,1);
+                // The trailing direction takes over from gravity as speed builds.
+                // Follow the shortest angular arc across the +/- pi boundary.
+                double gravity=650-410*Ease((speed-340)/520);
+                double aim=Math.Atan2(handX,gravity-handY);
+                double force=Ease((speed-70)/1350);
+                double delta=Angle(aim-tilt);
+                SpringStep(ref tilt,ref swingV,tilt+delta,dt,17+7*force,.50+.22*force);
+                tilt=Angle(tilt);
+                double flip=Clamp((now-flipStart)/440.0,0,1);
+                DragAngle=Angle(tilt+flipDirection*2*Math.PI*Ease(flip));
+                double tension=.49*force+.16*impulse+.18*Clamp(Math.Abs(swingV)/14,0,1)
+                    +.18*Math.Sin(Math.PI*flip);
+                SpringStep(ref DragStretch,ref dragStretchV,Math.Min(.63,tension),dt,21,.49);
+                DragStretch=Clamp(DragStretch,-.12,.68);
+                double lift=Ease((now-actionStart)/135.0);
+                double length=ScaleSize*(.98+.72*DragStretch)+4*dpi;
+                double edge=Ease((p.Y+radius+length-area.Bottom)/length);
+                double side=press.X<area.Left+area.Width*.5 ? 1 : -1;
+                double dx=-Math.Sin(DragAngle)*(1-edge)+side*edge;
+                double dy=Math.Cos(DragAngle)*(1-edge)-edge*Ease((radius+length-Math.Min(p.X-area.Left,area.Right-p.X))/length);
+                goalX=Limit(goalX+lift*(p.X+length*dx-goalX),area.Left+radius,area.Right-radius);
+                goalY=Limit(goalY+lift*(p.Y+length*dy-goalY),area.Top+radius,area.Bottom-radius);
+            }
+            else if(action==Pose.Tap && dropped)
+            {
+                double t=Clamp((now-actionStart)/530.0,0,1);
+                double back=Ease((t-.23)/.63);
+                double fall=ScaleSize*.26*Math.Pow(Math.Min(1,t/.31),2);
+                goalX=Limit(goalX*back+releasePoint.X*(1-back),area.Left+radius,area.Right-radius);
+                goalY=Limit(goalY*back+(releasePoint.Y+fall)*(1-back),area.Top+radius,area.Bottom-radius);
+                SpringStep(ref DragAngle,ref swingV,0,dt,16,.57);
+                SpringStep(ref DragStretch,ref dragStretchV,0,dt,21,.52);
+            }
+        }
+
+        internal void Tick(Point p, Rectangle area, double dpi, long now, Rectangle? workArea=null)
+        {
+            if(action==Pose.Dizzy && now<until)
+            {
+                double elapsed=Math.Min(.08,Math.Max(0,now-lastTick)*.001);
+                lastTick=now;
+                vx=vy=0;
+                Clearance=1;
+                Integrate(prev,now,dpi,elapsed,false,0,0);
+                Frame=(int)(Phase*24);
+                return;
+            }
+            bool recovered=action==Pose.Dizzy;
+            if(recovered)
+            {
+                action=Pose.Idle;
+                lastInput=lastMove=now;
+                turnPoint=p;
+                turns=0; travel=previousDx=previousDy=0;
+                vx=vy=0;
+            }
+            ScaleSize = Math.Max(18, (int)Math.Round(options.Size * dpi));
+            int radius = (int)Math.Ceiling(ScaleSize * .86);
+            // Keep the entire sprite above docked bars, including split bodies
+            // and rotating ears. The cursor still travels across the full monitor.
+            if(workArea.HasValue)
+            {
+                Rectangle work=workArea.Value;
+                int pad=(int)Math.Ceiling(ScaleSize*1.25)-radius;
+                area=Rectangle.FromLTRB(work.Left+(work.Left>area.Left ? pad : 0),
+                    work.Top+(work.Top>area.Top ? pad : 0),
+                    work.Right-(work.Right<area.Right ? pad : 0),
+                    work.Bottom-(work.Bottom<area.Bottom ? pad : 0));
+            }
+            bool reset = !positioned || (!recovered && (now - lastTick > 350 || !area.Contains(Center)));
+            Point goal=TrailTarget(p,area,dpi,radius,reset);
+            int goalX=goal.X, goalY=goal.Y;
+            if (reset)
+            {
+                x = goalX; y = goalY; vx = vy = 0;
+                turnPoint = prev = p; positioned = true;
+                lastInput = now;
+            }
+            double dt = Math.Min(.08, Math.Max(0, now - lastTick) * .001);
+            lastTick = now;
+            double freq = Down ? 44 : options.Speed == 0 ? 23 : options.Speed == 1 ? 36 : 50;
+            if (Down)
+            {
+                if (action!=Pose.Drag && Distance(p,press)>7*dpi) Play(Pose.Drag,now,0);
+                else if(action==Pose.Idle && now-pressedAt>=435) Play(Pose.Hold,now,0);
+            }
+            if(action==Pose.Drag || (action==Pose.Tap && dropped))
+            {
+                Swing(p,area,radius,dpi,dt,now,ref goalX,ref goalY);
+                freq=action==Pose.Drag ? 94 : 46;
+            }
+            // A short elastic stop, with stronger damping for long jumps and drags.
+            double gap = Math.Sqrt((x-goalX)*(x-goalX)+(y-goalY)*(y-goalY))/dpi;
+            double damping = Down ? .98 : .62 + .36*Ease((gap-75)/145);
+            if(recovered && gap>65) chaseStart=now;
+            Chase(p,now,reset,gap,ref freq,ref damping);
+            SpringStep(ref x, ref vx, goalX, dt, freq, damping);
+            SpringStep(ref y, ref vy, goalY, dt, freq, damping);
+            // Do not teleport the body when the mouse reverses or cuts across it.
+            // Fade briefly if the pointer overtakes the pet, then let the spring catch up.
+            double near = Math.Sqrt((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y)) / ScaleSize;
+            Clearance = .35 + .65 * Ease((near-.18)/.36);
+            Center = new Point(Limit(x, area.Left + radius, area.Right - radius), Limit(y, area.Top + radius, area.Bottom - radius));
+            if (action==Pose.Spin) AdvanceRoll(now);
+            else if (now>=until) action=Pose.Idle;
+            int pointerDX=p.X-prev.X, pointerDY=p.Y-prev.Y;
+            if (p != prev)
+            {
+                lastMove = lastInput = now;
+                if (action == Pose.Sleep) action = Pose.Idle;
+                if (!Down && action == Pose.Idle) Shake(p, now, dpi);
+                prev = p;
+            }
+            if (action!=Pose.Spin) Tuck=0;
+            if (!Down && action == Pose.Idle && now - lastInput >= 12500) Play(Pose.Sleep, now, 0);
+            Animation = action;
+            if (action == Pose.Idle && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi))
+                Animation = vx < 0 ? Pose.Left : Pose.Right;
+            Integrate(p, now, dpi, dt, reset,pointerDX,pointerDY);
+            if(action==Pose.Copy)
+            {
+                double close=Ease((until-now)/390.0);
+                SpringStep(ref SplitCount,ref splitVelocity,1+(Copies-1)*close,dt,28,.83);
+                SplitCount=Clamp(SplitCount,1,6);
+                SplitKick=Math.Sin(Math.PI*Clamp((now-lastSplit)/260.0,0,1));
+                Phase=now-actionStart<350 ? .3*(now-actionStart)/350.0 : .3+.7*(1-close);
+            }
+            if (action == Pose.Idle)
+                Frame = Animation==Pose.Idle ? (int)(now*24/2100%24) : (int)(Beat*24/(2*Math.PI))%24;
+            else if (action==Pose.Spin)
+                Frame=(int)(Phase*24)%24;
+            else if (until == long.MaxValue)
+                Frame = (int)((now - actionStart) * 24 / (action == Pose.Sleep ? 2150 : 1050) % 24);
+            else
+                Frame = (int)Math.Min(23, (now - actionStart) * 24 / (until - actionStart));
+        }
+    }
+}

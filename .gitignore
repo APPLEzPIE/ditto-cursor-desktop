@@ -1,0 +1,5 @@
+*.exe
+*.bak
+*.pdb
+obj/
+.vs/
