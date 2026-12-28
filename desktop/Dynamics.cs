@@ -147,8 +147,11 @@ namespace DittoDesktop
             rest += (Clamp((p.X-x)/ScaleSize,-1,1)*1.24-rest)*glance;
             if (action==Pose.Sleep) rest=-1.05;
             if (action!=Pose.Idle) rest *= .45;
-            if (envelope<.01 && speed<14 && chase==0) heading=Yaw;
-            double requested = Yaw+Angle(rest-Yaw)*(1-envelope)+Angle(heading-Yaw)*envelope;
+            // Foot placement can finish before the next mouse report. Keep the
+            // travel direction until the stance relaxes into a seated pose.
+            double facing=Math.Max(envelope,Ease(stand*1.65));
+            if (facing<.01 && speed<14 && chase==0) heading=Yaw;
+            double requested = Yaw+Angle(rest-Yaw)*(1-facing)+Angle(heading-Yaw)*facing;
             // Eyes anticipate the cursor; the torso takes the bend on its own path.
             double travelYaw=Math.Atan2(vx,vy);
             double bend=Clamp(Angle(travelYaw-heading),-.95,.95);

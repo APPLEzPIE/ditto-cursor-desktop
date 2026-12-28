@@ -414,12 +414,17 @@ namespace DittoDesktop
                     for(int t=frame;t<=480;t+=frame)
                         resume.Tick(new Point(530+t/2,350),screen,1,960+t);
                     Check(resume.Center.X>685 && resume.Walk>.8,"resume walking after pause "+frame);
+                    for(int t=480+frame;t<=608;t+=frame)
+                        resume.Tick(new Point(530+t/2,350),screen,1,960+t);
+                    Check(Math.Sin(resume.Yaw)>.9,"turn when pointer reverses "+frame);
                 }
                 Motion nudges=new Motion(new Options());
                 for(int t=0;t<=3040;t+=16)
                 {
                     int dx=Math.Min(t,640)/2+Math.Max(0,t-640)/320*5;
                     nudges.Tick(new Point(300+dx,350),screen,1,t);
+                    if(t>=640 && (Math.Sin(nudges.Yaw)<.95 || Math.Sin(nudges.HeadYaw)<.95))
+                        throw new InvalidOperationException("turned forward between short movements");
                     if(t>=640 && nudges.Walk<.8) throw new InvalidOperationException("repeated sitting between short movements");
                 }
                 Check(nudges.Center.X>620,"follow intermittent movement without sitting");
@@ -440,9 +445,12 @@ namespace DittoDesktop
                     }
                     Check((cursor.X-trail.Center.X)*dir.X+(cursor.Y-trail.Center.Y)*dir.Y>25,"trail behind "+dir);
                     Point landed=Point.Empty;
+                    double approachYaw=trail.Yaw;
                     for(int i=0;i<125;i++)
                     {
                         trail.Tick(cursor,screen,1,clock+=16);
+                        if(i<38 && Math.Cos(trail.Yaw-approachYaw)<.98)
+                            throw new InvalidOperationException("turned while planting feet "+dir);
                         if(i==16) landed=trail.Center;
                         if(i>16 && trail.Center!=landed) throw new InvalidOperationException("moved while sitting "+dir);
                         if(i==26) Check(trail.Walk>.85 && trail.Run<.1 && trail.FootPlant==1,"stand still after stop "+dir);

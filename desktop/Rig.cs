@@ -267,7 +267,7 @@ namespace DittoDesktop
             if(id==0)
             {
                 // Keep the face and the opposing arm swings visible in profile.
-                double side=Walk*Math.Sin(yaw);
+                double side=Clamp(m.Walk)*Math.Sin(yaw);
                 yaw-=.61*side;
                 headAngle-=.15*side;
                 pitch+=.12*Run*Math.Sin(Beat*2-.6);
