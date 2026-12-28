@@ -386,11 +386,23 @@ namespace DittoDesktop
                     Motion resume=new Motion(new Options{FollowDistance=36});
                     for(int t=0;t<=960;t+=frame)
                         resume.Tick(new Point(850-Math.Min(t,640)/2,350),screen,1,t);
-                    Check(resume.Walk>.7 && resume.Center.Y<351,"step around stopped pointer "+frame);
+                    Check(resume.Walk>.7 && resume.Center==new Point(566,346),"hold arrival side during pause "+frame);
                     for(int t=frame;t<=480;t+=frame)
                         resume.Tick(new Point(530+t/2,350),screen,1,960+t);
-                    Check(resume.Center.X>685 && resume.Walk>.8,"interrupt return with new pursuit "+frame);
+                    Check(resume.Center.X>685 && resume.Walk>.8,"resume walking after pause "+frame);
                 }
+                Motion nudges=new Motion(new Options());
+                for(int t=0;t<=3040;t+=16)
+                {
+                    int dx=Math.Min(t,640)/2+Math.Max(0,t-640)/320*5;
+                    nudges.Tick(new Point(300+dx,350),screen,1,t);
+                    if(t>=640 && nudges.Walk<.8) throw new InvalidOperationException("repeated sitting between short movements");
+                }
+                Check(nudges.Center.X>620,"follow intermittent movement without sitting");
+                Point stopped=nudges.Center;
+                for(int t=3056;t<=4800;t+=16)
+                    nudges.Tick(new Point(655,350),screen,1,t);
+                Check(nudges.Walk<.02 && Math.Abs(stopped.X-nudges.Center.X)<=2,"sit in place after intermittent movement");
                 Motion trail=new Motion(new Options());
                 Point cursor=pt;
                 int clock=0;
@@ -403,19 +415,16 @@ namespace DittoDesktop
                         trail.Tick(cursor,screen,1,clock+=16);
                     }
                     Check((cursor.X-trail.Center.X)*dir.X+(cursor.Y-trail.Center.Y)*dir.Y>25,"trail behind "+dir);
-                    Motion fresh=new Motion(new Options());
-                    fresh.Tick(cursor,screen,1,0);
+                    Point landed=Point.Empty;
                     for(int i=0;i<125;i++)
                     {
-                        Point before=trail.Center;
                         trail.Tick(cursor,screen,1,clock+=16);
-                        if(i<32 && trail.Walk<.65) throw new InvalidOperationException("sat before returning "+dir);
-                        if(i==18) Check(trail.Walk>.65,"stay standing after stop "+dir);
-                        if(i==20 && dir.X!=1) Check(trail.Walk>.55 && trail.Run<.2,"walk back to seat "+dir);
-                        if(i>10 && (Math.Abs(before.X-trail.Center.X)>5 || Math.Abs(before.Y-trail.Center.Y)>5))
-                            throw new InvalidOperationException("jump on return to seat");
+                        if(i==16) landed=trail.Center;
+                        if(i>16 && trail.Center!=landed) throw new InvalidOperationException("moved while sitting "+dir);
+                        if(i==26) Check(trail.Walk>.85 && trail.Run<.1,"stand still after stop "+dir);
+                        if(i==52) Check(trail.Walk>.15 && trail.Walk<.9,"lower gradually in place "+dir);
                     }
-                    Check(trail.Center==fresh.Center && trail.Walk<.02,"sit at initial offset "+dir);
+                    Check((cursor.X-landed.X)*dir.X+(cursor.Y-landed.Y)*dir.Y>=20 && trail.Walk<.02,"sit on arrival side "+dir);
                     Point parked=trail.Center;
                     for(int i=0;i<40;i++) trail.Tick(new Point(cursor.X+i%2,cursor.Y),screen,1,clock+=16);
                     Check(Math.Abs(parked.X-trail.Center.X)<=2 && Math.Abs(parked.Y-trail.Center.Y)<=2,"ignore tiny reversals");
@@ -569,7 +578,7 @@ namespace DittoDesktop
                     if(Math.Abs(redirected.Center.X-intercept.X)>8 || Math.Abs(redirected.Center.Y-intercept.Y)>8)
                         throw new InvalidOperationException("ran past pointer");
                 }
-                Check(redirected.Walk<.05 && redirected.Run<.05,"stop at pointer during recovery");
+                Check(redirected.Walk>.7 && redirected.Run<.05,"stop at pointer during recovery");
                 Motion chain=new Motion(new Options());
                 chain.Tick(pt,screen,1,0);
                 chain.Input(4,0,pt,10,1);
@@ -600,19 +609,19 @@ namespace DittoDesktop
                 {
                     Motion chase = new Motion(new Options());
                     chase.Tick(pt,screen,1,0);
-                    int target = chase.Center.X + 256, peak = 0;
+                    int target = pt.X+256-25, peak = 0;
                     for (int t=step; t<=2048; t+=step)
                     {
                         chase.Tick(new Point(pt.X+Math.Min(t,256),pt.Y),screen,1,t);
                         if(t<=448) peak=Math.Max(peak,chase.Center.X-(pt.X+256-25));
-                        if(t>=320 && t<950 && chase.Walk<.6) throw new InvalidOperationException("sat during return");
+                        if(t>=320 && t<950 && chase.Walk<.6) throw new InvalidOperationException("sat during short pause");
                     }
                     Check(peak>=2 && peak<=12 && chase.Center.X==target, "bounded stop rebound at "+step+" ms");
                     double look=0;
                     for (int t=2048+step; t<=6000; t+=step)
                     {
                         chase.Tick(new Point(pt.X+256,pt.Y),screen,1,t);
-                        look=Math.Max(look,-chase.HeadYaw);
+                        look=Math.Max(look,chase.HeadYaw);
                     }
                     Check(look>.55 && chase.Center.X==target, "idle glance without drift");
                 }
@@ -679,9 +688,9 @@ namespace DittoDesktop
                 for(int t=1184;t<=2960;t+=16)
                 {
                     leap.Tick(far,screen,1,t);
-                    if(t>=1184 && t<=1952 && (leap.Walk<.65 || leap.Animation==Pose.Idle)) throw new InvalidOperationException("sit between landing and return");
+                    if(t>=1184 && t<=1712 && (leap.Walk<.65 || leap.Animation==Pose.Idle)) throw new InvalidOperationException("sat too soon after landing");
                 }
-                Check(leap.Center.X==origin+360,"land beside pointer");
+                Check(leap.Center.X==far.X-25 && leap.Walk<.02,"land beside pointer");
                 Motion interrupt=new Motion(new Options());
                 interrupt.Tick(pt,screen,1,0);
                 interrupt.Tick(far,screen,1,16);
