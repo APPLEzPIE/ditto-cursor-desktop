@@ -55,12 +55,15 @@ namespace DittoDesktop
                     Check(loaded.FollowDistance==50 && loaded.DotSize==14 && loaded.HideCursor && !loaded.ShowPin,"restart restores distance, dot, size and border");
                 }
                 finally { System.IO.File.Delete(settings); }
+                Motion corner=new Motion(new Options());
+                corner.Tick(new Point(1274,5),screen,1,0);
+                Check(corner.Center.X<1250 && corner.Center.Y>=31,"upper right corner switches to lower left");
                 Motion spacing=new Motion(stored);
                 spacing.Tick(pt,screen,1,0);
-                Check(pt.X-spacing.Center.X==50,"selected long distance");
+                Check(spacing.Center.X-pt.X==35 && pt.Y-spacing.Center.Y==35,"selected long distance");
                 stored.FollowDistance=16;
                 for(int t=16;t<640;t+=16) spacing.Tick(pt,screen,1,t);
-                Check(pt.X-spacing.Center.X==16,"distance changes without pointer movement");
+                Check(spacing.Center.X-pt.X==18 && pt.Y-spacing.Center.Y==18,"distance changes without pointer movement");
 #endif
 #if TEST
                 using(Rig bubbleRig=new Rig())
@@ -135,7 +138,7 @@ namespace DittoDesktop
                     Check(pawPeak>.90,"reach for moving dot at "+interval+"ms");
                     Check(headMax-headMin>.8,"track toy with head at "+interval+"ms");
                     for(int t=2400;t<3200;t+=interval)
-                        toy.Tick(new Point(aim.X+(t-2400)/4,aim.Y),screen,1,t);
+                        toy.Tick(new Point(seat.X+36+(t-2400)/4,seat.Y),screen,1,t);
                     Check(toy.Center.X>seat.X+145 && toy.Walk>.8,"resume pursuit when toy escapes");
                 }
                 foreach(int interval in new[]{8,16,32})
@@ -191,7 +194,7 @@ namespace DittoDesktop
                 Point dot=new Point(400,350);
                 for(int t=0;t<=3200;t+=16)
                 {
-                    dot.X=400+Math.Max(0,t-800)/40;
+                    dot.X=400-Math.Max(0,t-800)/40;
                     tiptoe.Tick(dot,screen,1,t);
                 }
                 Check(dot.Y-tiptoe.Center.Y>=24 && Math.Abs(dot.X-tiptoe.Center.X)<23 &&
@@ -213,7 +216,7 @@ namespace DittoDesktop
                     for(int t=0;t<=1800;t+=10)
                     {
                         double old=gait.Beat;
-                        gait.Tick(new Point(220+t*speed/1000,360),screen,1,t);
+                        gait.Tick(new Point(1120-t*speed/1000,360),screen,1,t);
                         if(t>800) turns+=(gait.Beat-old+2*Math.PI)%(2*Math.PI)/(2*Math.PI);
                     }
                     Check(turns>Math.Max(.8,lastCadence+.08) && turns<4.6,"smoothly increasing stride frequency at "+speed);
@@ -266,7 +269,7 @@ namespace DittoDesktop
                         {
                             var change=new Motion(new Options{FormIndex=species});
                             double px=160, biggest=0, peak=0;
-                            for(int t=0;t<=2600;t+=msStep)
+                            for(int t=0;t<=4000;t+=msStep)
                             {
                                 double pace=t<500 ? 70 : t<1080 ? 460 : t<1580 ? 85 : t<2010 ? 490 : 0;
                                 px+=pace*msStep*.001;
@@ -333,28 +336,33 @@ namespace DittoDesktop
                 for(int t=14320;t<=14800;t+=20)
                     nap.Tick(new Point(dot.X+(t%40==0 ? 2 : -2),dot.Y),screen,1,t);
                 Check(nap.Animation==Pose.Sleep && nap.Curl>.95 && nap.Center==nest,"sleep through small sensor jitter");
-                nap.Tick(new Point(dot.X-9,dot.Y),screen,1,14820);
+                nap.Tick(new Point(dot.X+9,dot.Y),screen,1,14820);
                 Check(nap.Animation==Pose.Idle && nap.Curl>.65 && nap.Center==nest,"unfold in place on a nearby wake");
-                for(int t=14840;t<=15100;t+=20) nap.Tick(new Point(dot.X-9,dot.Y),screen,1,t);
+                for(int t=14840;t<=15100;t+=20) nap.Tick(new Point(dot.X+9,dot.Y),screen,1,t);
                 Check(nap.Wake>.9 && nap.Walk<.01,"stretch before returning to rest");
-                for(int t=15120;t<=15600;t+=20) nap.Tick(new Point(dot.X-9,dot.Y),screen,1,t);
+                for(int t=15120;t<=15600;t+=20) nap.Tick(new Point(dot.X+9,dot.Y),screen,1,t);
                 Check(nap.Curl<.02 && nap.Center==nest && nap.Swat==0,"awake without chasing a nearby dot");
 
                 var tease=new Motion(new Options {FollowDistance=36});
                 for(int t=0;t<=800;t+=16) tease.Tick(dot,screen,1,t);
-                Point closeDot=new Point(dot.X-21,dot.Y+7);
+                Point closeDot=new Point(dot.X+21,dot.Y-7);
                 for(int t=816;t<=912;t+=16) tease.Tick(closeDot,screen,1,t);
-                Check(tease.LookX>.05 && tease.Swat<.1,"look before reaching for nearby movement");
+                Check(tease.LookX<-.05 && tease.Swat<.1,"look before reaching for nearby movement");
                 for(int t=928;t<=1120;t+=16) tease.Tick(closeDot,screen,1,t);
                 Check(tease.Swat>.85 && tease.Walk<.01,"reach after watching without moving feet");
-                for(int t=1136;t<=2416;t+=16) tease.Tick(closeDot,screen,1,t);
+                for(int t=1136;t<=2816;t+=16)
+                {
+                    tease.Tick(closeDot,screen,1,t);
+                    if(tease.Walk>.05) throw new InvalidOperationException("stood up after watching");
+                }
+                Check(tease.Walk<.01 && tease.Center.X==dot.X+25,"no second stand after seated interaction");
                 Check(tease.Swat<.01,"relax without repeated swats at a stationary cursor");
 
-                for(int t=0;t<=5400;t+=16)
+                for(int t=0;t<=8800;t+=16)
                 {
-                    dot.X=400+Math.Min(t,5400-t)/40;
+                    dot.X=400+Math.Min(t,8800-t)/40;
                     tiptoe.Tick(dot,screen,1,5000+t);
-                    if(t>=2500 && dot.Y-tiptoe.Center.Y<26)
+                    if(t>=4200 && dot.Y-tiptoe.Center.Y<26)
                         throw new InvalidOperationException("slow reversal crossed the toy");
                 }
                 Check(tiptoe.Center.X>dot.X,"slow reversal switches sides without crossing dot");
@@ -378,7 +386,7 @@ namespace DittoDesktop
                     Motion resume=new Motion(new Options{FollowDistance=36});
                     for(int t=0;t<=960;t+=frame)
                         resume.Tick(new Point(850-Math.Min(t,640)/2,350),screen,1,t);
-                    Check(resume.Walk>.7 && resume.Center.Y<342,"step around stopped pointer "+frame);
+                    Check(resume.Walk>.7 && resume.Center.Y<351,"step around stopped pointer "+frame);
                     for(int t=frame;t<=480;t+=frame)
                         resume.Tick(new Point(530+t/2,350),screen,1,960+t);
                     Check(resume.Center.X>685 && resume.Walk>.8,"interrupt return with new pursuit "+frame);
@@ -397,11 +405,12 @@ namespace DittoDesktop
                     Check((cursor.X-trail.Center.X)*dir.X+(cursor.Y-trail.Center.Y)*dir.Y>25,"trail behind "+dir);
                     Motion fresh=new Motion(new Options());
                     fresh.Tick(cursor,screen,1,0);
-                    for(int i=0;i<75;i++)
+                    for(int i=0;i<125;i++)
                     {
                         Point before=trail.Center;
                         trail.Tick(cursor,screen,1,clock+=16);
-                        if(i==10) Check(trail.Walk>.55,"stay standing after stop "+dir);
+                        if(i<32 && trail.Walk<.65) throw new InvalidOperationException("sat before returning "+dir);
+                        if(i==18) Check(trail.Walk>.65,"stay standing after stop "+dir);
                         if(i==20 && dir.X!=1) Check(trail.Walk>.55 && trail.Run<.2,"walk back to seat "+dir);
                         if(i>10 && (Math.Abs(before.X-trail.Center.X)>5 || Math.Abs(before.Y-trail.Center.Y)>5))
                             throw new InvalidOperationException("jump on return to seat");
@@ -412,7 +421,7 @@ namespace DittoDesktop
                     Check(Math.Abs(parked.X-trail.Center.X)<=2 && Math.Abs(parked.Y-trail.Center.Y)<=2,"ignore tiny reversals");
                 }
                 m.Tick(pt, screen, 1, 500);
-                Check(m.Animation == Pose.Idle && pt.X - m.Center.X >= 23 && pt.X - m.Center.X <= 27, "offset from cursor");
+                Check(m.Animation == Pose.Idle && m.Center.X>=pt.X+17 && m.Center.Y<=pt.Y-17, "offset from cursor");
                 m.Input(1, 0, pt, 1000, 1); m.Input(2, 0, pt, 1030, 1);
                 m.Tick(pt, screen, 1, 1040); Check(m.Animation == Pose.Tap, "left click");
                 m.Input(1, 0, pt, 1150, 1); m.Input(2, 0, pt, 1170, 1);
@@ -592,19 +601,20 @@ namespace DittoDesktop
                     Motion chase = new Motion(new Options());
                     chase.Tick(pt,screen,1,0);
                     int target = chase.Center.X + 256, peak = 0;
-                    for (int t=step; t<=1408; t+=step)
+                    for (int t=step; t<=2048; t+=step)
                     {
                         chase.Tick(new Point(pt.X+Math.Min(t,256),pt.Y),screen,1,t);
-                        peak=Math.Max(peak,chase.Center.X-target);
+                        if(t<=448) peak=Math.Max(peak,chase.Center.X-(pt.X+256-25));
+                        if(t>=320 && t<950 && chase.Walk<.6) throw new InvalidOperationException("sat during return");
                     }
                     Check(peak>=2 && peak<=12 && chase.Center.X==target, "bounded stop rebound at "+step+" ms");
                     double look=0;
-                    for (int t=1408+step; t<=6000; t+=step)
+                    for (int t=2048+step; t<=6000; t+=step)
                     {
                         chase.Tick(new Point(pt.X+256,pt.Y),screen,1,t);
-                        look=Math.Max(look,Math.Abs(chase.HeadYaw));
+                        look=Math.Max(look,-chase.HeadYaw);
                     }
-                    Check(look>.78 && chase.Center.X==target, "idle glance without drift");
+                    Check(look>.55 && chase.Center.X==target, "idle glance without drift");
                 }
                 Motion rolling=new Motion(new Options()), slow=new Motion(new Options());
                 int sounds=0;
@@ -666,7 +676,11 @@ namespace DittoDesktop
                 Check(leap.Air>.95 && leap.Center.X-origin>180 && leap.Center.X-origin<360,"travel during flight");
                 for(int t=1056;t<=1168;t+=16) leap.Tick(far,screen,1,t);
                 Check(leap.Squish<-.22 && leap.Air==0,"compress at touchdown");
-                for(int t=1184;t<=1584;t+=16) leap.Tick(far,screen,1,t);
+                for(int t=1184;t<=2960;t+=16)
+                {
+                    leap.Tick(far,screen,1,t);
+                    if(t>=1184 && t<=1952 && (leap.Walk<.65 || leap.Animation==Pose.Idle)) throw new InvalidOperationException("sit between landing and return");
+                }
                 Check(leap.Center.X==origin+360,"land beside pointer");
                 Motion interrupt=new Motion(new Options());
                 interrupt.Tick(pt,screen,1,0);
@@ -685,7 +699,7 @@ namespace DittoDesktop
                     if (Math.Abs(glide.Yaw-glide.HeadYaw)>.14) led=true;
                 }
                 Check(led && Math.Sin(glide.Yaw)>.94,"head leads body through quarter turn");
-                for(int i=0;i<60;i++)glide.Tick(new Point(1010,249),screen,1,ms+=16);
+                for(int i=0;i<125;i++)glide.Tick(new Point(1010,249),screen,1,ms+=16);
                 Check(Math.Cos(glide.Yaw)>.74 && glide.Walk<.02,"settle to rest");
                 Point last=glide.Center;
                 double largestStep=0;

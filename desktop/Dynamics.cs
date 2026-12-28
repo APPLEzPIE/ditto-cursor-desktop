@@ -85,7 +85,7 @@ namespace DittoDesktop
             SpringStep(ref LookX,ref lookVX,focus*Clamp((p.X-x)/radius,-1,1),dt,17,.94);
             double down=action==Pose.Idle && !Down && !watching ? tiptoe*(1-Ease((now-lastMove-180)/650.0)) : 0;
             SpringStep(ref LookY,ref lookVY,Math.Max(down,focus)*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
-            double follow=selfMoving ? 1 : 1-Math.Exp(-dt*19);
+            double follow=returning ? 1 : 1-Math.Exp(-dt*19);
             double driveX=selfMoving ? vx : dx/Math.Max(dt,.006);
             double driveY=selfMoving ? vy : dy/Math.Max(dt,.006);
             inputX+=(driveX/dpi-inputX)*follow;
@@ -113,8 +113,7 @@ namespace DittoDesktop
             double weight=locomotion ? Ease((pace-4)/23)*(.53+.47*Ease((pace-20)/60))*(1-chase) : 0;
             if(locomotion && !Down)
             {
-                double pause=!watching && now-lastMove>35 && Walk>.3 ? 1-Ease((now-lastMove-210)/160.0) : 0;
-                weight=Math.Max(weight,Math.Max(stand,pause));
+                weight=Math.Max(weight,stand);
             }
             SpringStep(ref Walk,ref walkV,weight,dt,24,.88);
             // Give the forepaws time to plant before the first bound.
