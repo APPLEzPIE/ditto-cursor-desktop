@@ -54,11 +54,11 @@ namespace DittoDesktop
             oz=front*Math.Cos(look)-baseY*Math.Sin(look);
             if(lie>0)
             {
-                double turn=.81*prone-1.57*supine;
+                double turn=.94*prone-1.59*supine;
                 Vec right=ox;
                 ox=right*Math.Cos(turn)-oz*Math.Sin(turn);
                 oz=right*Math.Sin(turn)+oz*Math.Cos(turn);
-                double tilt=-.29*prone-.53*supine;
+                double tilt=-.12*prone-.20*supine;
                 right=ox;
                 ox=right*Math.Cos(tilt)+oy*Math.Sin(tilt);
                 oy=oy*Math.Cos(tilt)-right*Math.Sin(tilt);
@@ -161,11 +161,13 @@ namespace DittoDesktop
             }
             else
             {
-                double arc=pose==Pose.Dizzy?-1:1.26-Curl*.54;
+                double rest=prone+supine+sideRest;
+                g*=1-.53*rest;
+                double arc=pose==Pose.Dizzy?-1:1.26-Curl*.54-.34*rest;
                 for(int k=-6;k<6;k++)
                 {
                     double a=k/6.0,b=(k+1)/6.0;
-                    double down=(Sticker?4.03:3.72)+flatten*2.1+.65*Curl;
+                    double down=(Sticker?4.03:3.72)+flatten*2.1+.65*Curl-1.48*rest;
                     Stroke(ink,g*1.09*a,-down+arc*a*a,g*1.09*b,-down+arc*b*b,Sticker?.58:.62);
                 }
             }
@@ -226,7 +228,9 @@ namespace DittoDesktop
             // Place feet on the ground while standing and rotate through the centre during a roll.
             double anchor=14.6-dy-jump-bob-15*stretch*scale;
             if(pose==Pose.Drag) anchor+=15*(stretch-1);
-            anchor+=prone*(id==1 ? 2.7 : 3.1)+supine*1.7-sideRest*.95;
+            anchor+=prone*(id==1 ? 4 : 2.8)+supine*1.9-sideRest*.4;
+            // As the legs fold, transfer weight onto the forearms before the chin lands.
+            anchor+=3.5*prone*(1-prone)+5*sideRest*(1-sideRest);
             root=new Vec(dx,anchor,0)-baseY*(15-rise);
             Body();
             if(id==0) Ditto();
@@ -306,12 +310,12 @@ namespace DittoDesktop
             if(lie+sideRest>0)
             {
                 squash+=(.01+.018*breath-squash)*lie;
-                squash+=(-.09+.025*breath-squash)*sideRest;
-                yaw+=(prone*(-1.28-yaw)+supine*(1.34-yaw)+sideRest*(-.16-yaw));
-                pitch+=prone*(1.30-pitch)+supine*(-1.42-pitch)+sideRest*(-.19-pitch);
-                roll+=lie*(0-roll)+sideRest*((id==6 ? -1.17 : -1.03)-roll);
+                squash+=(-.27+.032*breath-squash)*sideRest;
+                yaw+=(prone*(-1.28-yaw)+supine*(1.50-yaw)+sideRest*(-.39-yaw));
+                pitch+=prone*(1.34-pitch)+supine*(-1.25-pitch)+sideRest*(-.08-pitch);
+                roll+=lie*(0-roll)+sideRest*((id==6 ? -.32 : -.23)-roll);
                 headAngle*=1-sideRest;
-                gaze-=sideRest*.22;
+                gaze-=sideRest*.11;
             }
             yawn=pose==Pose.Idle ? Clamp(m.Yawn) : 0;
             if (pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right)

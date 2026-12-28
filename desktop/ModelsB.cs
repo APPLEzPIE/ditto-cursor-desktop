@@ -94,9 +94,9 @@ namespace DittoDesktop
             double sway = .8 * Math.Sin(Beat - .33) * Walk;
             double bob = -.62 * Walk * Math.Cos(Beat * 2 + .12) + .5 * Spring;
             double chest = 10.0 + bob - Curl * 1.7;
-            Ball(skin, 0, chest, 0, 8.35, 9.45, 7.35, 2.3);
+            Ball(skin, 0, chest, 1.9*prone, 8.35, 9.45, 7.35+.85*prone, 2.3);
             Limb(skin, 0, chest + .9, .1, 6.4, sway, chest + 9.5, 1.5 + Run, 5.65, 2.8);
-            Ball(belly, 0, chest - .76, 4.94, 6.2, 7.61 - .86 * Curl, 3.36, .65);
+            Ball(belly, 0, chest - .76, 4.94+2.7*prone, 6.2, 7.61 - .86 * Curl, 3.36, .65);
 
             // Phase delay increases from the tail root to the flame. Braking
             // lifts the tip while a fast run streams it out behind the body.
@@ -105,8 +105,8 @@ namespace DittoDesktop
             double tailY = 12.15 + .74 * Math.Sin(Time * 2.7 - .7)
                 - Flop * 1.9 + Lift * 2.4 - Run * 3.7 - Curl * 3.6;
             double tailZ = -6.65 - 8.4 * Run + Curl * 7.25 - Turn * 2.95;
-            tailY-=9*prone;
-            tailZ-=2.3*prone;
+            tailY-=10*prone;
+            tailZ-=6.4*prone;
             double midY = 5.4 + .4 * bob - 1.15 * Flop;
             Limb(skin, .2, chest - 2.85, -3.2, 4.6, 5.85, midY, -9.1, 2.7, 1.8);
             Limb(skin, 5.85, midY, -9.1, 2.7, tailX * .76, midY + 1.6,
@@ -119,7 +119,7 @@ namespace DittoDesktop
             if(prone>0)
             {
                 Vec tip=Project(tailX,tailY,tailZ);
-                double angle=1.30*prone;
+                double angle=1.34*prone;
                 oy=baseY*Math.Cos(angle)-baseZ*Math.Sin(angle);
                 oz=baseY*Math.Sin(angle)+baseZ*Math.Cos(angle);
                 origin=tip-ox*tailX-oy*tailY-oz*tailZ;
@@ -141,7 +141,7 @@ namespace DittoDesktop
                 double reach, up;
                 BStep(phase, out reach, out up);
                 double x = s * (6.8 + .25 * up - 1.75 * Curl);
-                double z = 2.0 + reach - Run * .78 + s * Lift * 1.95;
+                double z = 2.0 + reach - Run * .78 + s * Lift * 1.95+2.95*prone;
                 double y = 2.1 - rise + up + .68 * Lift;
                 Limb(skin, s * 5.15, chest - 3.15, -.75, 4.15, x, y + 1.3, z - 1.3, 2.8, 1.35);
                 Ball(skin, x, y, z, 3.6, 2.1, 3.85, 1.2);
@@ -153,8 +153,8 @@ namespace DittoDesktop
                 double handY = chest + 1.8 + Lift * 7.9 + arm * 1.6 + Flop * .44;
                 double handZ = 2.36 + arm * (4.8 + 1.9 * Run) + Curl * 4.4;
                 handX+=s*2.3*prone;
-                handY+=9*prone;
-                handZ+=3.4*prone;
+                handY+=12.4*prone;
+                handZ+=4.2*prone;
                 Limb(skin, s * 5.7, chest + 4, .18, 2.79, handX, handY, handZ, 2.11, 1.1);
                 for (int k = -1; k <= 1; k++)
                     Limb(skin, handX, handY + k * .82, handZ, .91,
@@ -177,7 +177,7 @@ namespace DittoDesktop
         {
             const int ochre = 0xC87930;
             double x = x1, y = y1;
-            double z = 2.62 + 4.75 * Math.Sqrt(Math.Max(.01, 1 - (x*x + y*y)/81));
+            double z = 2.62+2.1*prone + (4.75+1.25*prone) * Math.Sqrt(Math.Max(.01, 1 - (x*x + y*y)/81));
             for (int i = 1; i <= 3; i++)
             {
                 double nx = x1 + (x2 - x1) * i / 3, ny = y1 + (y2 - y1) * i / 3;
@@ -217,7 +217,7 @@ namespace DittoDesktop
             Ball(0x955033, rock, chest, -2.25, 10.36, 10.14, 7.78);
             Ball(0xBA7042, rock, chest, -2.58, 9.84, 9.61, 7.89);
             Ball(rim, rock, chest, 0, 10.77, 10.29, 4.9);
-            Ball(0xFFD26C, rock, chest, 2.55, 9, 9, 4.75);
+            Ball(0xFFD26C, rock, chest, 2.55+2.1*prone, 9, 9, 4.75+1.25*prone);
             BSeam(rock, chest, 0, 8.6, 0, 1.35);
             BSeam(rock, chest, 0, 1.35, -5.9, 1.35);
             BSeam(rock, chest, 0, 1.35, 5.9, 1.35);
@@ -239,7 +239,7 @@ namespace DittoDesktop
                 double hy = chest + 2.1 + arm * 1.55 + Lift * 6.58 + Flop * .4;
                 double hz = 4.24 + arm * (5.2 + 1.7 * Run) + 2.4 * Curl;
                 hx+=s*1.85*prone;
-                hy+=7.9*prone;
+                hy+=11*prone;
                 hz+=2.2*prone;
                 Limb(water, rock + s * 7.45, chest + 4.8, 2.66, 2.92, hx, hy, hz, 2.98, 1);
                 for (int k = -1; k <= 1; k++)

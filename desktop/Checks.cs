@@ -194,16 +194,19 @@ namespace DittoDesktop
                         canvas.Clear(Color.Transparent);
                         sleeper.Draw(canvas,lying,72,false);
                         // Read the face ink and opaque silhouette, excluding the soft shadow.
-                        int low=0, count=0;
+                        int low=0, count=0, leftFoot=128, rightFoot=0;
                         double sumX=0, sumY=0, sumXY=0;
                         for(int y0=0;y0<128;y0++) for(int x0=0;x0<128;x0++)
                         {
                             Color c=sheet.GetPixel(x0,y0);
                             if(c.A<175) continue;
                             low=Math.Max(low,y0);
+                            if(y0>=90) { leftFoot=Math.Min(leftFoot,x0); rightFoot=Math.Max(rightFoot,x0); }
                             if(c.R>55 || c.G>50 || c.B>60) continue;
                             count++; sumX+=x0; sumY+=y0; sumXY+=x0*y0;
                         }
+                        Check(rightFoot-leftFoot>=30 && leftFoot<56 && rightFoot>72,
+                            "broad support under sleeping body, form "+species);
                         bool round=species==6 || species==7;
                         Check(count>4 && (round ? Math.Abs(sumXY/count-sumX*sumY/(count*count))>8 :
                             sumX/count<56),"sleeping face rests sideways, form "+species);

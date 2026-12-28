@@ -42,7 +42,7 @@ namespace DittoDesktop
             Limb(sun, 14 + wag, 18.5 + drop, sweep - 1, 2.7,
                 18.7 + wag, 17.6 + drop, sweep - 1, .65);
 
-            Ball(sun, 0, 9, -.5, 10.1, 8.85, 8.65, 2.1);
+            Ball(sun, 0, 9, -.5+1.85*prone, 10.1, 8.85, 8.65+.65*prone, 2.1);
             Ball(sun, 0, 13.2, .35, 9.1, 8.4, 7.9, 2);
             for (int stripe = 0; stripe < 2; stripe++)
                 Ball(cocoa, 0, 9.1 + stripe * 3.8, -8.53 + stripe * .98, 5.6, 1.05, 1.02, .25);
@@ -52,7 +52,7 @@ namespace DittoDesktop
                 double step, up;
                 AStep(s, out step, out up);
                 double footY = 1.9 - rise + up * (3.6 + 1.6 * Run) + Lift * (1.7 - s * .7);
-                double footZ = 2.5 + 2.45*prone + (4.2 + 2.2 * Run) * step + 2.3 * Lift;
+                double footZ = 2.5 + .95*prone + (4.2 + 2.2 * Run) * step + 2.3 * Lift;
                 double fx = s * (7.1 + Lift * 1.5);
                 Limb(sun, s * 6, 6.5, -.1, 3.55, fx, footY + .3, footZ, 1.8, 1.7);
                 Ball(sun, fx, footY, footZ + .4, 3.6, 1.88, 3.95);
@@ -64,9 +64,9 @@ namespace DittoDesktop
                 double wave = Math.Sin(Time * 3.1 + s * .87);
                 double palmY = 15.8 + 1.05 * wave + 6.8 * Lift - Walk * 5.2 - step * 2.7 - 6 * Curl;
                 double palmX = s * (14.85 - Walk * 3.65 + .6 * wave - 7 * Curl);
-                palmY+=8.6*prone;
+                palmY+=14.2*prone;
                 palmX+=s*1.4*prone;
-                double palmZ = 3.4 + 5 * Curl + 1.1*prone - step * (5.5 + 2.4 * Run) - .7 * Lift;
+                double palmZ = 3.4 + 5 * Curl + 2*prone - step * (5.5 + 2.4 * Run) - .7 * Lift;
                 Limb(sun, s * 7.3, 11.8, 1.5, 3.05, palmX, palmY, palmZ, 2.1, 1.6);
                 for (int k = -1; k <= 1; k++)
                     Limb(sun, palmX + s * k * .93, palmY + .7, palmZ, .9,
@@ -82,7 +82,7 @@ namespace DittoDesktop
                 double bend = Flop * 1.85 + .43 * Math.Sin(2.3 * Time + s) - Run * 1.3 - Curl * 5;
                 bend+=1.2*twitch*s;
                 double tx = s * (13.5 - bend * .52 - 1.3 * Lift) - Turn * 2.3;
-                double ty = 36 + bend + s * Turn * 1.1 - (s<0 ? 7 : 2)*prone;
+                double ty = 36 + bend + s * Turn * 1.1 - (s<0 ? 2 : -2)*prone;
                 double tz = -1 - Run * 6.7 + s * Flop * 1.4 + .8 * Math.Sin(Time * 2 + s);
                 double mx = .63 * tx + s * 2.33;
                 double my = 26 + (ty - 26) * .56;
@@ -208,15 +208,15 @@ namespace DittoDesktop
                 AStep(s,out step,out lift);
                 double footY = 1.85 - rise + (3.5 + 1.8 * Run) * lift + Lift * (2.3 - s);
                 double footZ = 2.65 + step * (4.1 + 2 * Run) + Lift * 3.2;
-                footY+=2.2*sideRest;
-                footZ+=7.4*sideRest;
-                double footX = s * (6.9 + Lift * 2.2 - .46 * step - 1.8*sideRest);
+                footY+=(1.6-s*1.95)*sideRest;
+                footZ-=2.8*sideRest;
+                double footX = s * (6.9 + Lift * 2.2 - .46 * step + 1.25*sideRest);
                 Limb(pink, s * 5.9, 6.8, 1.6, 2.65,
                     footX, footY + .37, footZ, 1.46, 1.15);
                 Ball(pink, footX, footY, footZ, 3.55, 1.85, 4.34, 1.3);
                 double sway = .53 * Math.Sin(Time * 3.1 + s) - step * 2.5;
-                Limb(pink, s * 11.65, 14 + sway * .35, 5.9, 2.43, s * (12.3 + Lift * 3.8 - Curl * 4.4),
-                    10.63 + sway + Lift * 10.2 + Curl+3*sideRest, 7.84 - step * 3.7 + Curl * 2.9+2.4*sideRest, 1.7, .59);
+                Limb(pink, s * 11.65, 14 + sway * .35, 5.9, 2.43, s * (12.3 + Lift * 3.8 - Curl * 4.4-2*sideRest),
+                    10.63 + sway + Lift * 10.2 + Curl-7.3*sideRest-s*1.6*sideRest, 7.84 - step * 3.7 + Curl * 2.9+1.6*sideRest, 1.7, .59);
             }
 
             Head(15.56);
