@@ -97,7 +97,7 @@ namespace DittoDesktop
             double breath = slow * .34 - sag;
             breath+=.60*supine*Math.Sin(Time*1.92);
             Ball(blue, shift, 12.42 + sag * .69, -.85, 14.7, 12.12 + .26 * sag, 11.8, 2.7);
-            Ball(cream, shift-3.1*supine, 13.2 + breath, 5.45 + .42 * breath, 11.55, 9.65+1.4*supine, 7.33, 1.5);
+            Ball(cream, shift, 13.2 + breath-5.3*supine, 5.45 + .42 * breath-.6*supine, 11.55, 9.65+3.9*supine, 7.33, 1.5);
 
             for (int s = -1; s <= 1; s += 2)
             {
@@ -106,11 +106,11 @@ namespace DittoDesktop
                 double fx = s * (10.8 - stand * 3.85 - Curl * .8) + .61 * shift;
                 double fy = 4.65 - rise - stand + lift * (3.55 + Run * 1.85) + Lift * 1.65;
                 double fz = 8.2 - stand * 6.7 + kick * (4.85 + Run * 2.1);
-                fy-=6.3*supine;
-                fz-=8.9*supine;
-                Limb(blue, s * 8.4 + shift, 7.4, 1.6, 5, fx, fy, fz - 1.5, 4.3, 1.35);
+                fy-=6*supine;
+                fz-=12.8*supine;
+                Limb(blue, s * 8.4 + shift, 7.4, 1.6, 5, fx, fy+3*supine, fz - 1.5, 4.3, 1.35);
                 // Rotate the whole foot, including its pad and claws, around the ankle.
-                double angle = stand * (PI * .5 - .32 * lift)+1.25*supine;
+                double angle = stand * (PI * .5 - .32 * lift)+1.27*supine;
                 Vec pivot = Project(fx, fy, fz);
                 oy = baseY * Math.Cos(angle) + baseZ * Math.Sin(angle);
                 oz = baseZ * Math.Cos(angle) - baseY * Math.Sin(angle);
@@ -132,9 +132,9 @@ namespace DittoDesktop
                 double my = shoulder + 2.64 - stand * 7.8 + slow * .71 + Lift * 5.14 - Curl * 5.77 -
                     swing * 2.15 + s * Flop * .86;
                 double mz = 1.15 + 2.22 * Lift + 8.4 * Curl - (5.6 + 2 * Run) * swing;
-                mx+=s*3.6*supine;
-                my-=supine*(2.1+13*(1-supine));
-                mz+=(-3.75+.45*breath)*supine;
+                mx+=s*5.2*supine;
+                my-=1.8*supine;
+                mz+=(-15+.45*breath)*supine;
                 Limb(blue, shift + s * 10.85, shoulder - 3, -.15, 4.64, mx, my, mz, 3.88, 1.57);
                 for (int j = -1; j <= 1; j++)
                     Limb(bone, mx + s * (1.2 + 1.65 * j), my + (2.62 - j) * (1 - 2 * stand), mz + .2, .78,
@@ -143,19 +143,15 @@ namespace DittoDesktop
 
             double headY = 24.5 + .52 * sag + .3 * slow - Curl * 1.3;
             double headZ = 1.56 + Curl * 1.68 - Run * .61;
-            // Nest the cheek against the near shoulder, clear of the rising belly.
-            if(supine>.01)
-                Ball(blue,-3,20.8,-4.3,9*supine,10*supine,8.4*supine,2.2*supine);
-            root-=baseX*(4.1*supine);
-            headY+=2.6*supine;
-            headZ-=8.9*supine;
+            headY+=4.25*supine;
+            headZ+=2.85*supine;
             Head(headY-3, headZ);
             Ball(blue, 0, headY, headZ, 10.61, 9.57, 9.15, 2.68);
             Ball(cream, 0, headY - .91, headZ + 5.93, 8.33, 4.67, 4.26, 1.67);
             for (int s = -1; s <= 1; s += 2)
             {
                 Limb(blue, 6.28 * s, headY + 5.04, headZ - 1, 3.27,
-                    (9.09 + .54 * Flop) * s - .6 * Turn, headY + 9.2 - s * Turn * .6,
+                    (9.09 + .54 * Flop) * s - .6 * Turn, headY + 9.2 + 2.8*supine - s * Turn * .6,
                     headZ - 1.8 - Run, .75, 1.15);
                 // Two upward points in the cream mask leave the blue forehead visible.
                 Limb(cream, 3.69 * s, headY + .95, headZ + 6.37, 3.37,

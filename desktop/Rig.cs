@@ -44,21 +44,21 @@ namespace DittoDesktop
         private void Head(double pivotY,double pivotZ=0)
         {
             double lie=prone+supine;
-            double a=headAngle*(1-lie)-1.35*supine, c=Math.Cos(a),s=Math.Sin(a);
+            double a=headAngle*(1-lie), c=Math.Cos(a),s=Math.Sin(a);
             double look=gaze-.36*(pose==Pose.Spin ? pitch-2*PI*p : pitch);
-            // A reclining bear turns on the shoulder axis without undoing the torso pitch.
-            look+=(.06*prone-pitch-look)*prone+(.05-look)*supine;
+            // The bear reclines symmetrically, with the chin tucked toward the chest.
+            look+=(.06*prone-pitch-look)*prone+(.80-look)*supine;
             ox=baseX*c-baseZ*s;
             Vec front=baseX*s+baseZ*c;
             oy=baseY*Math.Cos(look)+front*Math.Sin(look);
             oz=front*Math.Cos(look)-baseY*Math.Sin(look);
-            if(lie>0)
+            if(prone>0)
             {
                 double turn=.94*prone;
                 Vec right=ox;
                 ox=right*Math.Cos(turn)-oz*Math.Sin(turn);
                 oz=right*Math.Sin(turn)+oz*Math.Cos(turn);
-                double tilt=-.12*prone-.53*supine;
+                double tilt=-.12*prone;
                 right=ox;
                 ox=right*Math.Cos(tilt)+oy*Math.Sin(tilt);
                 oy=oy*Math.Cos(tilt)-right*Math.Sin(tilt);
@@ -222,13 +222,13 @@ namespace DittoDesktop
             hasFace=false;shrink=scale;
             double save=yaw;
             yaw+=rotation;
-            baseX=Rotate(widen*scale,0,0);
+            baseX=Rotate(widen*scale*(1+.09*supine),0,0);
             baseY=Rotate(0,stretch*scale,0);
-            baseZ=Rotate(0,0,Math.Sqrt(widen)*scale);
+            baseZ=Rotate(0,0,Math.Sqrt(widen)*scale*(1-.17*supine));
             // Place feet on the ground while standing and rotate through the centre during a roll.
             double anchor=14.6-dy-jump-bob-15*stretch*scale;
             if(pose==Pose.Drag) anchor+=15*(stretch-1);
-            anchor+=prone*(id==1 ? 4 : 2.8)+supine*1.9-sideRest*.4;
+            anchor+=prone*(id==1 ? 4 : 2.8)+supine*4.25-sideRest*.4;
             // As the legs fold, transfer weight onto the forearms before the chin lands.
             anchor+=3.5*prone*(1-prone)+5*sideRest*(1-sideRest);
             root=new Vec(dx,anchor,0)-baseY*(15-rise);
@@ -311,8 +311,8 @@ namespace DittoDesktop
             {
                 squash+=(.01+.018*breath-squash)*lie;
                 squash+=(-.27+.032*breath-squash)*sideRest;
-                yaw+=(prone*(-1.28-yaw)+supine*(1.50-yaw)+sideRest*(-.39-yaw));
-                pitch+=prone*(1.34-pitch)+supine*(-1.25-pitch)+sideRest*(-.08-pitch);
+                yaw+=(prone*(-1.28-yaw)+supine*(-yaw)+sideRest*(-.39-yaw));
+                pitch+=prone*(1.34-pitch)+supine*(-1.53-pitch)+sideRest*(-.08-pitch);
                 roll+=lie*(0-roll)+sideRest*((id==6 ? -.32 : -.23)-roll);
                 headAngle*=1-sideRest;
                 gaze-=sideRest*.11;
