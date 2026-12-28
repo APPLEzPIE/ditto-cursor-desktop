@@ -222,8 +222,8 @@ namespace DittoDesktop
                 double ankleZ = -2.7 + Walk * Math.Sin(rear) * stride - stand * 4.35 - back;
                 double ankleY = 1.89 - rise + rearUp * rearUp * Walk * (3.2 + .6 * Run);
                 Ball(coat, hipX, 6.16, -3.31 - back - stand, 4.1, 4.47, 4.52, 1.16);
-                double hock = -4.13 - back - stand * (4.1 - Math.Sin(rear) * 1.9);
-                double joint = 6.28 - stand * (4.15 - rearUp * 1.7 - .8 * gather);
+                double hock = -4.13 - back - stand * (4.1 - Walk * Math.Sin(rear) * 1.9);
+                double joint = 6.28 - stand * (4.15 - Walk * rearUp * 1.7 - .8 * gather);
                 if (stand > 0)
                     Limb(coat, hipX,6.28,-4.13-back-stand,2.94, hipX,joint,hock,2.94 - .73 * stand);
                 Limb(coat, hipX,joint,hock,2.94 - .73 * stand, hipX,ankleY+.33,ankleZ,2.2);

@@ -246,7 +246,10 @@ namespace DittoDesktop
         private void PoseFor(Motion m)
         {
             id=m.RenderForm;pose=m.Animation;p=m.Phase;
-            Time=m.Time;Beat=m.Beat;Walk=Clamp(m.Walk);Run=Clamp(m.Run);
+            Time=m.Time;Beat=m.Beat;
+            double strideWeight=1-m.FootPlant;
+            Walk=Clamp(m.Walk)*strideWeight;
+            Run=Clamp(m.Run)*strideWeight;
             Spring=m.Spring;Flop=m.Flop;Turn=m.Turn;Curl=Clamp(m.Curl);
             yaw=m.Yaw;headAngle=m.HeadYaw-m.Yaw;
             pitch=m.Pitch+.04*Curl;roll=.22*Turn+.085*Walk*Math.Sin(Beat);
@@ -272,7 +275,7 @@ namespace DittoDesktop
             }
             // Lift the torso independently of planted feet.
             bool moving=pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right;
-            stand=moving && !m.Dropping ? Ease(Walk*1.65)*(1-Curl) : 0;
+            stand=moving && !m.Dropping ? Ease(m.Walk*1.65)*(1-Curl) : 0;
             rise=0;
             if(stand>0 && id!=0)
             {
@@ -292,7 +295,7 @@ namespace DittoDesktop
                     id==2 ? 2.1 : id==7 ? 1.7 : id==6 ? 2.2 : 3.1;
                 double weight=(id>=2 && id<=4 ? -1 : 1)*Math.Cos(2*Beat);
                 if(id==5 || id==9) weight=weight*(1-Run)-Run*Math.Sin(Beat);
-                rise=stand*(height*(1-.16*Run)+weight*(id==8 ? .69 : .58));
+                rise=stand*(height*(1-.16*Run)+strideWeight*weight*(id==8 ? .69 : .58));
             }
             bool fox=id==5 || id==9;
             squash=.094*Spring+(.038+.024*Curl)*breath-(id==0?.35:fox?.18:.27)*Curl;

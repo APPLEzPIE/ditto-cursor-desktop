@@ -6,6 +6,9 @@ namespace DittoDesktop
     internal sealed partial class Motion
     {
         internal double Time, Phase, Beat, Walk, Run, Yaw, HeadYaw, Pitch, Spring, Turn, Flop, Curl, Clearance;
+        // Walk holds the torso up. Fade the last stride independently so
+        // neither foot stays in the air while the pet waits to sit.
+        internal double FootPlant;
         internal bool Rebound, Resting;
         internal double TailSide, TailUp;
         private double tailSideV, tailUpV;
@@ -115,6 +118,10 @@ namespace DittoDesktop
                 weight=Math.Max(weight,stand*Ease((now-chaseStart-185)/110.0));
             }
             SpringStep(ref Walk,ref walkV,weight,dt,24,.88);
+            if(reset || !locomotion || Down) FootPlant=0;
+            else if(now-lastStride<35) FootPlant=Math.Max(0,FootPlant-dt/.12);
+            else FootPlant=Math.Max(FootPlant,Ease((now-lastStride-35)/205.0));
+            double stride=Walk*(1-FootPlant);
             // Give the forepaws time to plant before the first bound.
             double runTarget=CanGallop ? Ease((pace-155)/225) : Ease((pace-160)/320);
             SpringStep(ref Run,ref runV,locomotion?runTarget*(1-chase):0,dt,returning ? 24 : CanGallop ? 13 : 18,CanGallop ? .94 : .85);
@@ -165,23 +172,23 @@ namespace DittoDesktop
                 // Braking lifts it, then the underdamped spring settles on its own.
                 double awake=locomotion && !Down ? 1-Ease(Curl) : 0;
                 double flick=Math.Pow(Math.Max(0,Math.Cos(Time*1.61)),8)*Math.Sin(Time*12.88);
-                double side=(1-Walk)*(.76*Math.Sin(Time*2.88)+.60*flick)
-                    +Walk*.81*Math.Sin(Beat-.46)-Turn*1.1+.42*LookX;
-                double up=(1-Walk)*(.57*Math.Sin(Time*2.88-.92)+.65*flick)
-                    +Walk*.86*Math.Sin(Beat+.68)-1.45*launch+.55*Prepare;
+                double side=(1-stride)*(.76*Math.Sin(Time*2.88)+.60*flick)
+                    +stride*.81*Math.Sin(Beat-.46)-Turn*1.1+.42*LookX;
+                double up=(1-stride)*(.57*Math.Sin(Time*2.88-.92)+.65*flick)
+                    +stride*.86*Math.Sin(Beat+.68)-1.45*launch+.55*Prepare;
                 SpringStep(ref TailSide,ref tailSideV,awake*side,dt,17+6*Run,.63);
                 SpringStep(ref TailUp,ref tailUpV,awake*up,dt,16+7*Run,.49);
             }
             else TailSide=TailUp=tailSideV=tailUpV=0;
-            double stress = (Walk*.30+Run*.18)*bounce + launch*1.03*(1-chase);
+            double stress = (stride*.30+Run*.18)*bounce + launch*1.03*(1-chase);
             if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
             if (action==Pose.Hold) stress=-.8;
             SpringStep(ref Spring,ref springV,stress,dt,28,.48);
-            double elevation = Walk*Math.Sin(Beat*2) + Spring*.62;
+            double elevation = stride*Math.Sin(Beat*2) + Spring*.62;
             double force = (elevation-oldElevation)/Math.Max(dt,.012);
             oldElevation=elevation;
             SpringStep(ref Flop,ref flopV,Clamp(.06*force+.38*launch,-1,1),dt,22,.4);
-            SpringStep(ref Pitch,ref pitchV,.26*Run+.11*Walk+.26*launch+.08*Spring-.23*glance-.32*IdleStretch-.34*Yawn,dt,19,.55);
+            SpringStep(ref Pitch,ref pitchV,.26*Run+.11*stride+.26*launch+.08*Spring-.23*glance-.32*IdleStretch-.34*Yawn,dt,19,.55);
             SpringStep(ref Curl,ref curlV,action==Pose.Sleep ? 1 : 0,dt,action==Pose.Sleep ? 4.9 : 11,.88);
         }
     }

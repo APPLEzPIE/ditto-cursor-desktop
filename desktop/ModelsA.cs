@@ -107,8 +107,8 @@ namespace DittoDesktop
                 Body();
                 // A broad open stance relaxes into a running arm swing.
                 double wave = Math.Sin(Time * 3.1 + s * .87);
-                double palmY = 15.8 + 1.05 * wave + 6.8 * Lift - Walk * 5.2 - step * 2.7 - 6 * Curl;
-                double palmX = s * (14.85 - Walk * 3.65 + .6 * wave - 7 * Curl);
+                double palmY = 15.8 + 1.05 * wave + 6.8 * Lift - stand * 5.2 - step * 2.7 - 6 * Curl;
+                double palmX = s * (14.85 - stand * 3.65 + .6 * wave - 7 * Curl);
                 palmY+=14.2*prone;
                 palmX+=s*1.4*prone;
                 double palmZ = 3.4 + 5 * Curl + 2*prone - step * (5.5 + 2.4 * Run) - .7 * Lift;
@@ -117,7 +117,7 @@ namespace DittoDesktop
                 if(gallop>.45) Ball(sun,palmX,palmY,palmZ,2.65*gallop,3.15*gallop,2.15*gallop);
                 for (int k = -1; k <= 1; k++)
                     Limb(sun, palmX + s * k * .93, palmY + .7, palmZ, .9,
-                        palmX + s * (k * 1.26 + .5), palmY + 2.21 - k * k * .45 - Walk,
+                        palmX + s * (k * 1.26 + .5), palmY + 2.21 - k * k * .45 - stand,
                         palmZ + .13 - step, .51, .38);
             }
 

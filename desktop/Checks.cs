@@ -228,6 +228,30 @@ namespace DittoDesktop
                 using(var page=Graphics.FromImage(image))
                 {
                     page.TranslateTransform(64,64);
+                    // A planted stance must look the same whichever foot led the last step.
+                    for(int species=0;species<=9;species++)
+                    {
+                        var stoppedPet=new Motion(new Options{FormIndex=species});
+                        for(int t=0;t<=1120;t+=16)
+                            stoppedPet.Tick(new Point(240+Math.Min(t,640)/2,360),screen,1,t);
+                        stoppedPet.Yaw=stoppedPet.HeadYaw=stoppedPet.Turn=0;
+                        int[] feet=new int[96*36];
+                        for(int pose=0;pose<4;pose++)
+                        {
+                            stoppedPet.Beat=pose*Math.PI/2;
+                            page.Clear(Color.Transparent);
+                            gaitRig.Draw(page,stoppedPet,72,false);
+                            int index=0;
+                            for(int y=72;y<108;y++) for(int x=16;x<112;x++)
+                            {
+                                int color=image.GetPixel(x,y).ToArgb();
+                                if(pose==0) feet[index]=color;
+                                else if(feet[index]!=color) throw new InvalidOperationException("frozen stride, form "+species);
+                                index++;
+                            }
+                        }
+                        Check(stoppedPet.Walk>.95,"feet planted before sitting, form "+species);
+                    }
                     foreach(int species in new[]{1,3,4,5,9})
                     {
                         var wag=new Motion(new Options{FormIndex=species});
@@ -421,8 +445,8 @@ namespace DittoDesktop
                         trail.Tick(cursor,screen,1,clock+=16);
                         if(i==16) landed=trail.Center;
                         if(i>16 && trail.Center!=landed) throw new InvalidOperationException("moved while sitting "+dir);
-                        if(i==26) Check(trail.Walk>.85 && trail.Run<.1,"stand still after stop "+dir);
-                        if(i==52) Check(trail.Walk>.15 && trail.Walk<.9,"lower gradually in place "+dir);
+                        if(i==26) Check(trail.Walk>.85 && trail.Run<.1 && trail.FootPlant==1,"stand still after stop "+dir);
+                        if(i==52) Check(trail.Walk>.15 && trail.Walk<.9 && trail.FootPlant==1,"lower gradually in place "+dir);
                     }
                     Check((cursor.X-landed.X)*dir.X+(cursor.Y-landed.Y)*dir.Y>=20 && trail.Walk<.02,"sit on arrival side "+dir);
                     Point parked=trail.Center;
