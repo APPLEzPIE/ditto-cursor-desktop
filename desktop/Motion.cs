@@ -31,6 +31,7 @@ namespace DittoDesktop
         internal bool Down { get; private set; }
         internal bool AtRest { get { return (Animation == Pose.Idle || Animation == Pose.Sleep) && Resting; } }
         internal int RenderForm { get { return Animation == Pose.Morph && Phase < .46 ? oldForm : options.FormIndex; } }
+        internal bool CanGallop { get { return RenderForm==1 || RenderForm==3 || RenderForm==4; } }
         internal bool Busy { get { return Down || action != Pose.Idle; } }
         internal double DragAngle, DragStretch;
         internal Point Grip;

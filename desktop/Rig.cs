@@ -12,7 +12,7 @@ namespace DittoDesktop
         const int Lilac=0xd391f4;
         private readonly Volume volume = new Volume();
         internal bool Sticker=true;
-        private double stand, rise, prepare, swat, swatX, swatY;
+        private double gallop, strideFlex, stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
         private double tuckHead, twitch, alert, prone, supine, sideRest;
@@ -43,18 +43,19 @@ namespace DittoDesktop
         private void Body(){ox=baseX;oy=baseY;oz=baseZ;origin=root;}
         private void Head(double pivotY,double pivotZ=0)
         {
-            double lie=prone+supine;
+            double lie=prone+supine+gallop;
             double a=headAngle*(1-lie), c=Math.Cos(a),s=Math.Sin(a);
             double look=gaze-.36*(pose==Pose.Spin ? pitch-2*PI*p : pitch);
             // The bear reclines symmetrically, with the chin tucked toward the chest.
             look+=(.06*prone-pitch-look)*prone+(.80-look)*supine;
+            look+=(-pitch-.04+.06*Math.Cos(Beat)-look)*gallop;
             ox=baseX*c-baseZ*s;
             Vec front=baseX*s+baseZ*c;
             oy=baseY*Math.Cos(look)+front*Math.Sin(look);
             oz=front*Math.Cos(look)-baseY*Math.Sin(look);
             if(prone>0)
             {
-                double turn=.94*prone;
+                double turn=.62*prone;
                 Vec right=ox;
                 ox=right*Math.Cos(turn)-oz*Math.Sin(turn);
                 oz=right*Math.Sin(turn)+oz*Math.Cos(turn);
@@ -230,7 +231,7 @@ namespace DittoDesktop
             if(pose==Pose.Drag) anchor+=15*(stretch-1);
             anchor+=prone*(id==1 ? 4 : 2.8)+supine*4.25-sideRest*.4;
             // As the legs fold, transfer weight onto the forearms before the chin lands.
-            anchor+=3.5*prone*(1-prone)+5*sideRest*(1-sideRest);
+            anchor+=gallop*(1.5+.7*strideFlex)+3.5*prone*(1-prone)+5*sideRest*(1-sideRest);
             root=new Vec(dx,anchor,0)-baseY*(15-rise);
             Body();
             if(id==0) Ditto();
@@ -303,7 +304,19 @@ namespace DittoDesktop
             squash+=.13*alert;
             // Fold the limbs first, then lower the shoulder line. Reverse on waking.
             double settle=Ease((Curl-.06)/.90);
-            prone=(id==1 || id==3 || id==4) ? settle : 0;
+            prone=m.CanGallop ? settle : 0;
+            gallop=m.CanGallop && moving ? Run*(1-prone) : 0;
+            strideFlex=0;
+            if(gallop>0)
+            {
+                strideFlex=SpineExtension();
+                double flight=Math.Max(0,SpineExtension(-.36));
+                bob+=(4.6*flight*flight-bob)*gallop;
+                pitch+=(1.15+.10*Math.Cos(Beat+.24)-pitch)*gallop;
+                rise*=1-gallop;
+                squash*=1-.74*gallop;
+                roll*=1-.62*gallop;
+            }
             supine=id==8 ? settle : 0;
             sideRest=(id==6 || id==7) ? settle : 0;
             double lie=prone+supine;
@@ -311,7 +324,7 @@ namespace DittoDesktop
             {
                 squash+=(.01+.018*breath-squash)*lie;
                 squash+=(-.27+.032*breath-squash)*sideRest;
-                yaw+=(prone*(-1.28-yaw)+supine*(-yaw)+sideRest*(-.39-yaw));
+                yaw+=(prone*(-1.05-yaw)+supine*(-yaw)+sideRest*(-.39-yaw));
                 pitch+=prone*(1.34-pitch)+supine*(-1.53-pitch)+sideRest*(-.08-pitch);
                 roll+=lie*(0-roll)+sideRest*((id==6 ? -.32 : -.23)-roll);
                 headAngle*=1-sideRest;

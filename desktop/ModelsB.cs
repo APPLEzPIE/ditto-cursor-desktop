@@ -105,25 +105,20 @@ namespace DittoDesktop
             double tailY = 12.15 + .74 * Math.Sin(Time * 2.7 - .7)
                 - Flop * 1.9 + Lift * 2.4 - Run * 3.7 - Curl * 3.6;
             double tailZ = -6.65 - 8.4 * Run + Curl * 7.25 - Turn * 2.95;
-            tailY-=10*prone;
+            tailY-=10*prone+gallop*(13+1.6*SpineExtension(.54));
+            tailZ+=2*gallop;
             tailZ-=6.4*prone;
-            double midY = 5.4 + .4 * bob - 1.15 * Flop;
+            double midY = 5.4 + .4 * bob - 1.15 * Flop-4.7*gallop;
+            double midZ=tailZ-2+5*gallop;
             Limb(skin, .2, chest - 2.85, -3.2, 4.6, 5.85, midY, -9.1, 2.7, 1.8);
             Limb(skin, 5.85, midY, -9.1, 2.7, tailX * .76, midY + 1.6,
-                tailZ - 2.0, 1.93, 1.55);
-            Limb(skin, tailX * .76, midY + 1.6, tailZ - 2.0, 1.93,
+                midZ, 1.93, 1.55);
+            Limb(skin, tailX * .76, midY + 1.6, midZ, 1.93,
                 tailX, tailY, tailZ, 1.19, 1.5);
             double fire = .58 * Math.Sin(Time * 13.4) + .36 * Math.Cos(Time * 19.3);
             double fx = tailX + .5 * Math.Cos(Time * 9.4);
             // Keep the flame rising vertically when the tail comes to rest.
-            if(prone>0)
-            {
-                Vec tip=Project(tailX,tailY,tailZ);
-                double angle=1.34*prone;
-                oy=baseY*Math.Cos(angle)-baseZ*Math.Sin(angle);
-                oz=baseY*Math.Sin(angle)+baseZ*Math.Cos(angle);
-                origin=tip-ox*tailX-oy*tailY-oz*tailZ;
-            }
+            LevelJoint(tailX,tailY,tailZ);
             double fy = tailY + 2.08;
             Ball(0xFF4533, fx, fy, tailZ, 3.64, 3.88, 3.22);
             Limb(0xFF4533, fx, fy + .7, tailZ, 3.29,
@@ -143,11 +138,14 @@ namespace DittoDesktop
                 double x = s * (6.8 + .25 * up - 1.75 * Curl);
                 double z = 2.0 + reach - Run * .78 + s * Lift * 1.95+2.95*prone;
                 double y = 2.1 - rise + up + .68 * Lift;
+                PlacePaw(s,true,2.1,ref x,ref y,ref z);
                 Limb(skin, s * 5.15, chest - 3.15, -.75, 4.15, x, y + 1.3, z - 1.3, 2.8, 1.35);
+                LevelJoint(x,y,z);
                 Ball(skin, x, y, z, 3.6, 2.1, 3.85, 1.2);
                 for (int k = -1; k <= 1; k++)
                     Limb(claw, x + k * 1.53, y - .51, z + 2.5 - k*k*.48, .79,
                         x + k * 1.82, y - 1.21, z + 4.1 - k*k*.61, .23, .2);
+                Body();
                 double arm = Math.Cos(phase - .27) * Walk;
                 double handX = s * (11.3 + Lift - 5.95 * Curl);
                 double handY = chest + 1.8 + Lift * 7.9 + arm * 1.6 + Flop * .44;
@@ -155,7 +153,9 @@ namespace DittoDesktop
                 handX+=s*2.3*prone;
                 handY+=12.4*prone;
                 handZ+=4.2*prone;
-                Limb(skin, s * 5.7, chest + 4, .18, 2.79, handX, handY, handZ, 2.11, 1.1);
+                PlacePaw(s,false,2.1,ref handX,ref handY,ref handZ);
+                Limb(skin, s * 5.7, chest + 4+3*gallop, .18, 2.79, handX, handY, handZ, 2.11, 1.1);
+                if(gallop>.45) Ball(skin,handX,handY,handZ,2.6*gallop,3.25*gallop,2.15*gallop);
                 for (int k = -1; k <= 1; k++)
                     Limb(skin, handX, handY + k * .82, handZ, .91,
                         handX + s * (2.01 - .5 * k*k - .9 * Lift), handY + k * 1.34 + 2.16 * Lift - .48,
@@ -164,7 +164,9 @@ namespace DittoDesktop
 
             double h = chest + 13.42 - Curl * 3.3+4*prone;
             double hz = 1.28 + 2.4 * Run + Curl * 2.55;
-            Head(17.6+(h-17.6)*prone,1.3+(hz-1.3)*prone);
+            h+=gallop*(2.2+strideFlex);
+            hz-=3.8*gallop;
+            Head(17.6+(h-17.6)*(prone+gallop),1.3+(hz-1.3)*(prone+gallop));
             Ball(skin, sway, h, hz, 9.6, 9.95, 9.28, 1.9);
             Ball(skin, sway, h - 2.32, hz + 1.24, 10.08, 6.88, 9.03, 1.7);
             Face(sway, h + .72, hz + 9.58, 5.05, 10.9);
@@ -198,6 +200,8 @@ namespace DittoDesktop
             double tx = 13.45 - Run * 3.95 + .55 * sway;
             double ty = 8.37 + sway - Curl * 2.44;
             double tz = -5.64 - Run * 8.4;
+            ty-=10*gallop;
+            tz+=7*gallop;
             Limb(water, 1.9, chest - 5.15, -4.55, 2.27, tx - 1.5, ty - .23, tz, 3.32, 1.3);
             Ball(water, tx, ty, tz, 4.84, 4.64, 3.92);
             for (int sign = -1; sign <= 1; sign += 2)
@@ -232,8 +236,14 @@ namespace DittoDesktop
                 double x = s * (7.97 + .26 * up - 2.3 * Curl);
                 double y = 2.76 - rise + up + Lift * (1.3 + s * .67);
                 double z = 3.78 + reach - 2.65 * Run + 1.1*prone;
+                PlacePaw(s,true,2.76,ref x,ref y,ref z);
                 Limb(water, rock + s * 6.1, chest - 4.75, 2.64, 2.91, x, y, z, 2.42, 1.22);
+                LevelJoint(x,y,z);
                 Ball(water, x, y, z + .73, 3.37, 2.74, 3.49);
+                for(int k=-1;k<=1;k++)
+                    Limb(water, x + k * 1.3, y - .64, z + 2.56, 1.16,
+                        x + k * 1.91, y - 1.8, z + 4.54 - k*k*.62, .36);
+                Body();
                 double arm = Walk * Math.Cos(phase - .41);
                 double hx = rock + s * (11.16 + Lift * .94 - 4.75 * Curl);
                 double hy = chest + 2.1 + arm * 1.55 + Lift * 6.58 + Flop * .4;
@@ -241,18 +251,19 @@ namespace DittoDesktop
                 hx+=s*1.85*prone;
                 hy+=11*prone;
                 hz+=2.2*prone;
-                Limb(water, rock + s * 7.45, chest + 4.8, 2.66, 2.92, hx, hy, hz, 2.98, 1);
+                PlacePaw(s,false,3,ref hx,ref hy,ref hz);
+                Limb(water, rock + s * 7.45, chest + 4.8+2.1*gallop, 2.66, 2.92, hx, hy, hz, 2.98, 1);
                 for (int k = -1; k <= 1; k++)
                 {
-                    Limb(water, x + k * 1.3, y - .64, z + 2.56, 1.16,
-                        x + k * 1.91, y - 1.8, z + 4.54 - k*k*.62, .36);
                     Limb(water, hx + k * 1.19, hy, hz + 1, 1.27, hx + s * 1.32 + k * 1.78,
                         hy - 1.83 + Lift * 4.1, hz + 2.7 - k*k*.43, .52);
                 }
             }
             double h = chest + 13.77 - 2.9 * Curl+4.5*prone;
             double front = 2.31 + 2.22 * Run + 2.03 * Curl;
-            Head(17.5+(h-17.5)*prone,1.75+(front-1.75)*prone);
+            h+=gallop*(1.4+.65*strideFlex);
+            front-=4*gallop;
+            Head(17.5+(h-17.5)*(prone+gallop),1.75+(front-1.75)*(prone+gallop));
             Ball(water, rock, h, front, 10.56, 9.07, 9.92, 1.3);
             Ball(water, rock, h - 2.18, front + .73, 10.62, 6.95, 9.54, 1.6);
             Face(rock, h + .26, front + 10.03, 5.23, 11.58);

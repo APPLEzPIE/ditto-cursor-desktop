@@ -22,20 +22,58 @@ namespace DittoDesktop
             lift = Walk * rising * rising * (3 - 2 * rising);
         }
 
+        // Work in the ground plane as the torso tips forward. The hind feet
+        // stay under the hips, while the hands reach ahead before taking weight.
+        private void PlacePaw(int side,bool rear,double pad,ref double x,ref double y,ref double z)
+        {
+            double blend=gallop+prone;
+            if(blend<=0) return;
+            double phase=PawPhase(side,rear);
+            double lift=Math.Max(0,Math.Cos(phase));
+            double drive=Walk*gallop;
+            double step=drive*Math.Sin(phase)*(id==4 ? 4.7 : 5.6);
+            double span=(rear ? -1 : 1)*(8.3+1.4*strideFlex);
+            double height=pad+drive*lift*lift*3.6;
+            double reach=span+step+(rear ? -1 : 3)*prone;
+            double angle=1.15*gallop+1.34*prone;
+            double c=Math.Cos(angle),s=Math.Sin(angle);
+            double h=height-15+(1.5+.7*strideFlex)*gallop+(id==1 ? 4 : 2.8)*prone;
+            // Interpolate above the floor, not along an arc through the belly.
+            double forward=rear ? blend : Ease(blend);
+            x+=(side*(rear ? 5.8 : 5.1)-x)*blend;
+            h=(y-15)*(1-forward)+h*forward;
+            reach=z*(1-blend)+reach*blend;
+            y=15+h*c+reach*s;
+            z=-h*s+reach*c;
+        }
+
+        // Counter the body pitch around the joint so toes stay level and the flame rises.
+        private void LevelJoint(double x,double y,double z)
+        {
+            double angle=1.15*gallop+1.34*prone;
+            if(angle==0) return;
+            Vec pivot=Project(x,y,z);
+            oy=baseY*Math.Cos(angle)-baseZ*Math.Sin(angle);
+            oz=baseY*Math.Sin(angle)+baseZ*Math.Cos(angle);
+            origin=pivot-ox*x-oy*y-oz*z;
+        }
+
         private void APika()
         {
             const int sun = 0xFFDA42, cocoa = 0xA55832, ink = 0x452E39, ruby = 0xFF4E52;
             double wag = Math.Sin(Time * 2.7) * .76 - Turn * 2.25 + Math.Sin(Beat - 1.5) * Walk;
             double drop = Flop * 1.9 - 3 * Run - 5 * Curl-11*prone;
-            double sweep = -11 - 3 * Run - Spring * 1.2;
+            double sweep = -11 - 3 * Run + 5*gallop - Spring * 1.2;
 
             // The brown root, thin elbow and broad lightning blade lag at different rates.
+            drop-=gallop*(19.5+1.6*SpineExtension(.55));
+            double elbow=sweep-4.4*gallop;
             Limb(cocoa, 2, 6, -5, 1.5, 8 + wag * .25, 7.7, -9, 1.4);
             Limb(cocoa, 8 + wag * .25, 7.7, -9, 1.4, 6 + wag * .35, 10, -10, 1.2);
-            Limb(sun, 6 + wag * .35, 10, -10, 1.5, 13 + wag * .6, 12 + drop * .28, sweep, 1.9);
-            Limb(sun, 13 + wag * .6, 12 + drop * .28, sweep, 1.9,
-                10 + wag * .7, 15 + drop * .48, sweep, 2.25);
-            Limb(sun, 10 + wag * .7, 15 + drop * .48, sweep, 2.35,
+            Limb(sun, 6 + wag * .35, 10, -10, 1.5, 13 + wag * .6, 12 + drop * .28, elbow, 1.9);
+            Limb(sun, 13 + wag * .6, 12 + drop * .28, elbow, 1.9,
+                10 + wag * .7, 15 + drop * .48, sweep+1.7*gallop, 2.25);
+            Limb(sun, 10 + wag * .7, 15 + drop * .48, sweep+1.7*gallop, 2.35,
                 16 + wag, 20.2 + drop, sweep - 1, 3.1);
             Limb(sun, 15.8 + wag, 20 + drop, sweep - 1, 3,
                 16.5 + wag, 24 + drop, sweep - 1.5, .65);
@@ -54,12 +92,15 @@ namespace DittoDesktop
                 double footY = 1.9 - rise + up * (3.6 + 1.6 * Run) + Lift * (1.7 - s * .7);
                 double footZ = 2.5 + .95*prone + (4.2 + 2.2 * Run) * step + 2.3 * Lift;
                 double fx = s * (7.1 + Lift * 1.5);
+                PlacePaw(s,true,1.9,ref fx,ref footY,ref footZ);
                 Limb(sun, s * 6, 6.5, -.1, 3.55, fx, footY + .3, footZ, 1.8, 1.7);
+                LevelJoint(fx,footY,footZ);
                 Ball(sun, fx, footY, footZ + .4, 3.6, 1.88, 3.95);
                 for (int k = -1; k <= 1; k++)
                     Ball(sun, fx + s * (k * 1.32 + .6), footY - .25, footZ + 3.55 - k * k * .36,
                         .93, .84, 1.1, .38);
 
+                Body();
                 // A broad open stance relaxes into a running arm swing.
                 double wave = Math.Sin(Time * 3.1 + s * .87);
                 double palmY = 15.8 + 1.05 * wave + 6.8 * Lift - Walk * 5.2 - step * 2.7 - 6 * Curl;
@@ -67,14 +108,17 @@ namespace DittoDesktop
                 palmY+=14.2*prone;
                 palmX+=s*1.4*prone;
                 double palmZ = 3.4 + 5 * Curl + 2*prone - step * (5.5 + 2.4 * Run) - .7 * Lift;
-                Limb(sun, s * 7.3, 11.8, 1.5, 3.05, palmX, palmY, palmZ, 2.1, 1.6);
+                PlacePaw(s,false,2.2,ref palmX,ref palmY,ref palmZ);
+                Limb(sun, s * 7.3, 11.8+5*gallop, 1.5, 3.05, palmX, palmY, palmZ, 2.1, 1.6);
+                if(gallop>.45) Ball(sun,palmX,palmY,palmZ,2.65*gallop,3.15*gallop,2.15*gallop);
                 for (int k = -1; k <= 1; k++)
                     Limb(sun, palmX + s * k * .93, palmY + .7, palmZ, .9,
                         palmX + s * (k * 1.26 + .5), palmY + 2.21 - k * k * .45 - Walk,
                         palmZ + .13 - step, .51, .38);
             }
 
-            Head(15+7.3*prone, 1.3+.2*prone);
+            root+=baseY*(gallop*(4.8+strideFlex))-baseZ*(2.5*gallop);
+            Head(15+7.3*prone+5.2*gallop, 1.3+.2*(prone+gallop));
             Ball(sun, 0, 20.2, 1.5, 10.95, 8.75, 9.5, 2.3);
             Ball(sun, 0, 18.6, 2, 11.45, 6.5, 9.3, 2);
             for (int s = -1; s <= 1; s += 2)
@@ -83,7 +127,7 @@ namespace DittoDesktop
                 bend+=1.2*twitch*s;
                 double tx = s * (13.5 - bend * .52 - 1.3 * Lift) - Turn * 2.3;
                 double ty = 36 + bend + s * Turn * 1.1 - (s<0 ? 2 : -2)*prone;
-                double tz = -1 - Run * 6.7 + s * Flop * 1.4 + .8 * Math.Sin(Time * 2 + s);
+                double tz = -1 - Run * 6.7 - 2.8*gallop + s * Flop * 1.4 + .8 * Math.Sin(Time * 2 + s);
                 double mx = .63 * tx + s * 2.33;
                 double my = 26 + (ty - 26) * .56;
                 Limb(sun, s * 5.7, 25, 1, 2.14, mx, my, .56 * tz, 2.27, 1.2);

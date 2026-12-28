@@ -181,6 +181,51 @@ namespace DittoDesktop
                     lastCadence=turns;
                 }
 
+                using(var gaitRig=new Rig())
+                using(var image=new Bitmap(128,128))
+                using(var page=Graphics.FromImage(image))
+                {
+                    page.TranslateTransform(64,64);
+                    foreach(int species in new[]{1,3,4})
+                    {
+                        var runner=new Motion(new Options{FormIndex=species});
+                        runner.Yaw=runner.HeadYaw=Math.PI/2;
+                        runner.Walk=1;
+                        int walkSpan=0,runSpan=0;
+                        for(int frame=0;frame<24;frame++)
+                        {
+                            runner.Run=frame<12 ? 0 : 1;
+                            runner.Beat=frame*Math.PI/6;
+                            page.Clear(Color.Transparent);
+                            gaitRig.Draw(page,runner,72,false);
+                            int minFoot=128,maxFoot=0;
+                            for(int y0=80;y0<106;y0++) for(int x0=0;x0<128;x0++)
+                                if(image.GetPixel(x0,y0).A>175) { minFoot=Math.Min(x0,minFoot); maxFoot=Math.Max(x0,maxFoot); }
+                            if(frame<12) walkSpan=Math.Max(walkSpan,maxFoot-minFoot);
+                            else runSpan=Math.Max(runSpan,maxFoot-minFoot);
+                        }
+                        Check(runSpan>walkSpan+11,"extended four-paw running stance, form "+species);
+                        foreach(int msStep in new[]{8,16,32})
+                        {
+                            var change=new Motion(new Options{FormIndex=species});
+                            double px=160, biggest=0, peak=0;
+                            for(int t=0;t<=2600;t+=msStep)
+                            {
+                                double pace=t<500 ? 70 : t<1080 ? 460 : t<1580 ? 85 : t<2010 ? 490 : 0;
+                                px+=pace*msStep*.001;
+                                double priorRun=change.Run;
+                                change.Tick(new Point((int)px,360),screen,1,t);
+                                biggest=Math.Max(biggest,Math.Abs(change.Run-priorRun));
+                                peak=Math.Max(peak,change.Run);
+                                if(t>1440 && t<1570 && change.Run>.15)
+                                    throw new InvalidOperationException("failed to return to walking");
+                            }
+                            Check(peak>.94 && biggest<.18 && change.Run<.02 && change.Walk<.02,
+                                "walk-run-walk-run-stop, form "+species+" at "+msStep+"ms");
+                        }
+                    }
+                }
+
                 using(var sleeper=new Rig())
                 using(var sheet=new Bitmap(128,128))
                 using(var canvas=Graphics.FromImage(sheet))

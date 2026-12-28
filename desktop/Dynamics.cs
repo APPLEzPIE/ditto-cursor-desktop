@@ -105,7 +105,9 @@ namespace DittoDesktop
             pace+=(travelSpeed-pace)*(1-Math.Exp(-dt*(travelSpeed>pace?22:29)));
             double weight=locomotion ? Ease((pace-4)/23)*(.53+.47*Ease((pace-20)/60))*(1-chase) : 0;
             SpringStep(ref Walk,ref walkV,weight,dt,24,.88);
-            SpringStep(ref Run,ref runV,locomotion?Ease((pace-160)/320)*(1-chase):0,dt,18,.85);
+            // Give the forepaws time to plant before the first bound.
+            double runTarget=CanGallop ? Ease((pace-155)/225) : Ease((pace-160)/320);
+            SpringStep(ref Run,ref runV,locomotion?runTarget*(1-chase):0,dt,CanGallop ? 13 : 18,CanGallop ? .94 : .85);
             double rate=.80+3.65*(1-Math.Exp(-pace/(335*Math.Sqrt(options.Size/36.0))));
             Beat = (Beat + dt * 2*Math.PI*rate*Ease(Walk/.48)) % (2*Math.PI);
 
