@@ -227,7 +227,7 @@ namespace DittoDesktop
         private void Chase(Point p, long now, bool reset, double gap, ref double freq, ref double damping)
         {
             Air = Squish = 0;
-            if (reset || Down || (action!=Pose.Idle && action!=Pose.Sleep))
+            if (reset || returning || Down || (action!=Pose.Idle && action!=Pose.Sleep))
             {
                 chaseStart = -5000;
                 readyUntil = -1;
@@ -278,7 +278,9 @@ namespace DittoDesktop
         }
 
         // At rest a short orbit belongs to the head and paws, not to the trail.
-        private bool watching;
+        private bool watching, returning;
+        private Point lastGoal;
+        private double returnLimit;
         private Point watchSeat, watchStart, watchOrigin;
         private double interest;
         private int watchDistance;
@@ -300,15 +302,37 @@ namespace DittoDesktop
                 watching=false;
                 swatAt=-2000;
             }
+            bool sameDistance=watchDistance==options.FollowDistance;
             watchDistance=options.FollowDistance;
-            if(!reset && !watching && p!=prev && action==Pose.Idle && !Down && now-lastMove>155 &&
-                now-chaseStart>580 && Math.Abs(vx)+Math.Abs(vy)<12*dpi &&
-                Math.Abs(Distance(prev,Center)/dpi-watchDistance)<8)
+            if(!reset && sameDistance && !watching && p!=prev && action==Pose.Idle && !Down)
             {
-                watching=true;
-                watchSeat=Center;
-                watchOrigin=watchStart=prev;
-                interest=0;
+                // A new path sample would pull the landing point around the circle.
+                // Compare against the incoming goal before adding that sample.
+                double radiusNow=Distance(p,lastGoal)/dpi;
+                double radiusBefore=Distance(prev,lastGoal)/dpi;
+                double radial=((double)(p.X-prev.X)*(prev.X-lastGoal.X)+(double)(p.Y-prev.Y)*(prev.Y-lastGoal.Y))
+                    /Math.Max(1,Distance(prev,lastGoal)*Distance(p,prev));
+                bool paused=now-lastMove>=55;
+                bool closing=Distance(Center,lastGoal)<=Math.Max(12,watchDistance*.55)*dpi;
+                bool turning=radial<.15 && radiusNow<=watchDistance+3;
+                bool atGoal=(!returning || closing) && radiusBefore<=watchDistance+6 && radiusNow<=watchDistance+5 &&
+                    (paused || (closing && (turning || radiusNow<watchDistance*.8)));
+                // A fast pointer can double back to the pet while the goal is
+                // still several strides ahead. Brake at the pet, not at the goal.
+                double here=Distance(p,Center)/dpi;
+                bool caught=here<=watchDistance+3 && Distance(prev,Center)/dpi>here+3;
+                if(atGoal || caught)
+                {
+                    watching=true;
+                    watchSeat=atGoal ? lastGoal : Center;
+                    watchOrigin=watchStart=atGoal ? prev : p;
+                    interest=0;
+                    if(!atGoal)
+                    {
+                        vx*=.22; vy*=.22;
+                        returning=false;
+                    }
+                }
             }
             if(watching)
             {
@@ -318,7 +342,7 @@ namespace DittoDesktop
                 {
                     // A sensor wobble should not cause a full glance or a paw strike.
                     interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-2.5)/11));
-                    if(action==Pose.Idle && !Down && p!=prev && now-swatAt>1350 && now-wakeAt>450 &&
+                    if(!returning && action==Pose.Idle && !Down && p!=prev && now-swatAt>1350 && now-wakeAt>450 &&
                         Distance(p,watchStart)>Math.Max(10,watchDistance*.48)*dpi)
                     {
                         swatAt=now;
@@ -533,9 +557,24 @@ namespace DittoDesktop
             }
             double wake=(now-wakeAt)*.001;
             Wake=action==Pose.Idle && !Down ? Ease(wake/.28)*(1-Ease((wake-.28)/.36)) : 0;
+            if(reset || Down || action!=Pose.Idle) returning=false;
+            if(recovered)
+            {
+                // Discard the shake trail and seed the new path from the frozen position.
+                watchDistance=options.FollowDistance;
+                watching=true;
+                watchSeat=Center;
+                watchOrigin=watchStart=p;
+                interest=0;
+                swatAt=-2000;
+                chaseStart=-5000;
+                readyUntil=-1;
+                tiptoe=0;
+            }
             Point goal=Follow(p,area,dpi,radius,reset,now);
+            lastGoal=goal;
             // Ignore the same dead zone for the idle timer as for the gaze.
-            if(watching && action==Pose.Idle && !Down && interest==0) p=prev;
+            if(watching && action==Pose.Idle && !Down && interest==0 && Distance(p,prev)<=3*dpi) p=prev;
             int goalX=goal.X, goalY=goal.Y;
             if (reset)
             {
@@ -559,10 +598,31 @@ namespace DittoDesktop
             // A short elastic stop, with stronger damping for long jumps and drags.
             double gap = Math.Sqrt((x-goalX)*(x-goalX)+(y-goalY)*(y-goalY))/dpi;
             double damping = Down ? .98 : .62 + .36*Ease((gap-75)/145);
-            if(recovered && gap>65) chaseStart=now;
+            if(recovered && gap>1)
+            {
+                returning=true;
+                returnLimit=Math.Min(1350,520+.54*gap);
+            }
             Chase(p,now,reset,gap,ref freq,ref damping);
-            SpringStep(ref x, ref vx, goalX, dt, freq, damping);
-            SpringStep(ref y, ref vy, goalY, dt, freq, damping);
+            if(returning)
+            {
+                // Accelerate on foot and brake over the remaining distance, even
+                // if the target stays completely still. Limit travel per frame.
+                double speed=Math.Sqrt(vx*vx+vy*vy)/dpi;
+                speed=Math.Min(returnLimit,Math.Min(speed+3400*dt,Math.Sqrt(2*3400*gap)));
+                double fraction=gap<.5 ? 1 : Math.Min(1,speed*dt/gap);
+                vx=(goalX-x)*fraction/Math.Max(.001,dt);
+                vy=(goalY-y)*fraction/Math.Max(.001,dt);
+                x+=(goalX-x)*fraction;
+                y+=(goalY-y)*fraction;
+                if(fraction>=1) { returning=false; vx=vy=inputX=inputY=pace=0; }
+            }
+            else
+            {
+                if(watching) damping=Math.Max(damping,.89);
+                SpringStep(ref x, ref vx, goalX, dt, freq, damping);
+                SpringStep(ref y, ref vy, goalY, dt, freq, damping);
+            }
             // Do not teleport the body when the mouse reverses or cuts across it.
             // Fade briefly if the pointer overtakes the pet, then let the spring catch up.
             double near = Math.Sqrt((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y)) / ScaleSize;
@@ -586,13 +646,13 @@ namespace DittoDesktop
             if (p != prev)
             {
                 lastMove = lastInput = now;
-                if (!Down && action == Pose.Idle) Shake(p, now, dpi);
+                if (!Down && !watching && !returning && action == Pose.Idle) Shake(p, now, dpi);
                 prev = p;
             }
             if (action!=Pose.Spin) Tuck=0;
             if (!Down && action == Pose.Idle && now - lastInput >= 12500) Play(Pose.Sleep, now, 0);
             Animation = action;
-            if (!watching && action == Pose.Idle && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi))
+            if (action == Pose.Idle && (returning || !watching && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi)))
                 Animation = vx < 0 ? Pose.Left : Pose.Right;
             Integrate(p, now, dpi, dt, reset,pointerDX,pointerDY);
             if(action==Pose.Copy)

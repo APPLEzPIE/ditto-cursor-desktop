@@ -138,6 +138,45 @@ namespace DittoDesktop
                         toy.Tick(new Point(aim.X+(t-2400)/4,aim.Y),screen,1,t);
                     Check(toy.Center.X>seat.X+145 && toy.Walk>.8,"resume pursuit when toy escapes");
                 }
+                foreach(int interval in new[]{8,16,32})
+                {
+                    var arrival=new Motion(new Options{Speed=0,FollowDistance=36});
+                    for(int t=0;t<800;t+=interval) arrival.Tick(pt,screen,1,t);
+                    Point targetDot=new Point(930,400);
+                    for(int t=800;t<1152;t+=interval) arrival.Tick(targetDot,screen,1,t);
+                    Point landing=new Point(targetDot.X-36,targetDot.Y-4);
+                    double drift=0, glanceRange=0;
+                    for(int t=1152;t<2544;t+=interval)
+                    {
+                        double angle=(t-1152)*Math.PI/690;
+                        Point close=new Point(landing.X+(int)Math.Round(35*Math.Cos(angle)),
+                            landing.Y+(int)Math.Round(35*Math.Sin(angle)));
+                        arrival.Tick(close,screen,1,t);
+                        if(t>1400)
+                        {
+                            drift=Math.Max(drift,Math.Abs(arrival.Center.X-landing.X)+Math.Abs(arrival.Center.Y-landing.Y));
+                            glanceRange=Math.Max(glanceRange,Math.Abs(arrival.LookX));
+                        }
+                    }
+                    Check(drift<=4 && glanceRange>.6 && arrival.Walk<.05,"play immediately after landing, "+interval+"ms");
+                }
+                foreach(int interval in new[]{8,16,32})
+                {
+                    var sprint=new Motion(new Options{Speed=0,FollowDistance=36});
+                    int tick=0;
+                    for(;tick<800;tick+=interval)
+                        sprint.Tick(new Point(200+tick*7/10,400),screen,1,tick);
+                    Point catchPoint=sprint.Center;
+                    int maxDrift=0;
+                    for(int t=0;t<1350;t+=interval)
+                    {
+                        double a=t*Math.PI/650;
+                        Point q=new Point(catchPoint.X+(int)Math.Round(36*Math.Cos(a)),catchPoint.Y+(int)Math.Round(36*Math.Sin(a)));
+                        sprint.Tick(q,screen,1,tick+t);
+                        maxDrift=Math.Max(maxDrift,Math.Abs(sprint.Center.X-catchPoint.X)+Math.Abs(sprint.Center.Y-catchPoint.Y));
+                    }
+                    Check(maxDrift<=6 && sprint.Walk<.05,"cursor turns back to moving pet without pause, "+interval+"ms");
+                }
                 Motion jitter=new Motion(new Options {FollowDistance=36});
                 for(int t=0;t<800;t+=16) jitter.Tick(pt,screen,1.5,t);
                 Point still=jitter.Center;
@@ -477,8 +516,31 @@ namespace DittoDesktop
                     if(m.Center!=frozen || m.Animation!=Pose.Dizzy) throw new InvalidOperationException("moved during dizziness");
                 }
                 Check(m.Center==frozen,"dizzy stays at trigger position");
-                for(int t=7232;t<=8500;t+=16) m.Tick(destination,screen,1,t);
+                int runningFrames=0;
+                for(int t=7232;t<=8500;t+=16)
+                {
+                    Point prior=m.Center;
+                    m.Tick(destination,screen,1,t);
+                    int dx=m.Center.X-prior.X,dy=m.Center.Y-prior.Y;
+                    if(m.Air>.01 || dx*dx+dy*dy>19*19) throw new InvalidOperationException("jump or slide after dizziness");
+                    if(m.Run>.55 && m.Walk>.8 && dx*dx+dy*dy>16) runningFrames++;
+                }
+                Check(runningFrames>=8,"run on foot to a stationary cursor after dizziness");
                 Check(Math.Abs(m.Center.X-destination.X)<40 && Math.Abs(m.Center.Y-destination.Y)<40,"catch up after dizziness");
+                Motion redirected=new Motion(new Options{FollowDistance=36});
+                redirected.Tick(pt,screen,1,0);
+                for(int n=0;n<6;n++) redirected.Tick(n%2==0?end:pt,screen,1,100+n*50);
+                Check(redirected.Animation==Pose.Dizzy,"shake before intercept");
+                for(int t=366;t<=2100;t+=16) redirected.Tick(new Point(1070,400),screen,1,t);
+                Point intercept=redirected.Center;
+                Check(redirected.Run>.5,"running before intercept");
+                for(int t=2116;t<=2452;t+=16)
+                {
+                    redirected.Tick(new Point(intercept.X+24,intercept.Y),screen,1,t);
+                    if(Math.Abs(redirected.Center.X-intercept.X)>8 || Math.Abs(redirected.Center.Y-intercept.Y)>8)
+                        throw new InvalidOperationException("ran past pointer");
+                }
+                Check(redirected.Walk<.05 && redirected.Run<.05,"stop at pointer during recovery");
                 Motion chain=new Motion(new Options());
                 chain.Tick(pt,screen,1,0);
                 chain.Input(4,0,pt,10,1);
