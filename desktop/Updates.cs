@@ -72,6 +72,12 @@ namespace DittoDesktop
             }
         }
 
+        internal static string InstallArguments(int pid, string directory)
+        {
+            // NSIS requires /D last, with the absolute directory left unquoted.
+            return "/S /UPDATE=" + pid + " /D=" + directory;
+        }
+
         internal string Download()
         {
             if (String.IsNullOrEmpty(digest)) throw new InvalidDataException();

@@ -9,14 +9,14 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.1.5.0")]
+[assembly: AssemblyVersion("1.1.6.0")]
 
 namespace DittoDesktop
 {
     internal sealed class Options
     {
         internal int FollowDistance = 25, DotSize = 9, Size = 36, Opacity = 100, Speed = 1, FormIndex;
-        internal bool Sound, Toys, HideInCapture, Effects = true, DoubleClick = true, Paused, HideCursor, ShowPin = true;
+        internal bool AutoCheck, Sound, Toys, HideInCapture, Effects = true, DoubleClick = true, Paused, HideCursor, ShowPin = true;
         internal int Style = 2;
         internal bool Sculpted { get { return Style!=0; } }
         private static string FilePath
@@ -41,6 +41,7 @@ namespace DittoDesktop
                         case "form": if (v >= 0 && v < 10) FormIndex = v; break;
                         case "hideInCapture": HideInCapture = v == 1; break;
                         case "effects": Effects = v == 1; break;
+                        case "autoCheck": AutoCheck = v == 1; break;
                         case "sound": Sound = v == 1; break;
                         case "toys": Toys = v == 1; break;
                         case "double": DoubleClick = v == 1; break;
@@ -61,7 +62,7 @@ namespace DittoDesktop
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file ?? FilePath));
                 File.WriteAllLines(file ?? FilePath, new[] {
-                    "size=" + Size, "opacity=" + Opacity, "speed=" + Speed, "form=" + FormIndex,
+                    "autoCheck=" + (AutoCheck ? 1 : 0), "size=" + Size, "opacity=" + Opacity, "speed=" + Speed, "form=" + FormIndex,
                     "hideInCapture=" + (HideInCapture ? 1 : 0),
                     "effects=" + (Effects ? 1 : 0), "toys=" + (Toys ? 1 : 0),
                     "double=" + (DoubleClick ? 1 : 0), "sound=" + (Sound ? 1 : 0), "pin=" + (ShowPin ? 1 : 0),
@@ -146,12 +147,22 @@ namespace DittoDesktop
             pauseEntry = new ToolStripMenuItem("暂停跟随", null, delegate { Pause(); });
             menu.Items.Add(pauseEntry);
             menu.Items.Add(new ToolStripSeparator());
+            var autoCheck = new ToolStripMenuItem("自动检查更新") { Checked=prefs.AutoCheck, CheckOnClick=true };
+            autoCheck.CheckedChanged += delegate {
+                prefs.AutoCheck=autoCheck.Checked;
+                prefs.Save();
+                nextUpdateCheck=clock.ElapsedMilliseconds+1000;
+            };
+            menu.Items.Add(autoCheck);
             menu.Items.Add("检查更新…", null, delegate { OpenPanel(); panel.CheckUpdates(); });
             menu.Items.Add("退出程序", null, delegate { ExitThread(); });
             tray = new NotifyIcon { Icon = assets.TrayIcon, ContextMenuStrip = menu, Text = "百变怪桌面伙伴" };
             tray.MouseClick += delegate(object sender, MouseEventArgs e)
             {
                 if (e.Button == MouseButtons.Left) OpenPanel();
+            };
+            tray.BalloonTipClicked += delegate {
+                if (updateAvailable) { OpenPanel(); panel.CheckUpdates(); }
             };
             tray.Visible = true;
             ApplyCapture();
@@ -248,6 +259,19 @@ namespace DittoDesktop
             if (ticker.Interval > 15) ticker.Interval = 15;
         }
 
+        long nextUpdateCheck=15000;
+        bool updateAvailable;
+
+        private async void CheckInBackground()
+        {
+            Updates release;
+            try { release=await System.Threading.Tasks.Task.Run(() => Updates.Latest()); }
+            catch (Exception) { return; } // Manual checks expose network failures.
+            if(!tray.Visible || !prefs.AutoCheck || fullScreen || release.Version<=Updates.Current) return;
+            updateAvailable=true;
+            tray.ShowBalloonTip(6000,"Ditto Cursor  v"+release.Version,"发现新版本，点击查看并确认更新。",ToolTipIcon.Info);
+        }
+
         private void Tick(object sender, EventArgs e)
         {
             long now = clock.ElapsedMilliseconds;
@@ -274,6 +298,11 @@ namespace DittoDesktop
                 }
             }
             if (fullScreen) { ticker.Interval=75; return; }
+            if (prefs.AutoCheck && now>=nextUpdateCheck)
+            {
+                nextUpdateCheck=now+86400000;
+                CheckInBackground();
+            }
             if (prefs.Paused) return;
             Point p;
             bool located = MouseSource.Position(out p);

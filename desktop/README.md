@@ -4,7 +4,9 @@
 
 ## 在线更新
 
-在设置或托盘右键菜单点击「检查更新」。程序仅在点击后访问 GitHub Releases，不需要登录。发现更高版本时，确认后下载安装包，并比对 GitHub 发布资源的 SHA-256 摘要。校验通过后再次确认，当前程序退出并打开安装向导。安装到原目录即可保留原来的启动路径。无法连接时可从[发布页](https://github.com/APPLEzPIE/ditto-cursor-desktop/releases/latest)手动下载。
+在设置或托盘右键菜单点击「检查更新」。也可以在托盘菜单开启「自动检查更新」，默认关闭。开启后，程序在启动约 15 秒后及运行期间每隔 24 小时查询 GitHub Releases，发现新版时通过系统通知提示。全屏游戏期间暂缓检查。
+
+从 1.1.6 起，确认更新后会自动下载、核对 GitHub 提供的 SHA-256 摘要，退出旧版并在原目录安装和重启。程序保留最近一次更新前的 `DittoCursorWorkArea.previous.bak` 和原有设置。旧版升级到 1.1.6 时仍需完成一次安装向导。请保留原程序文件名 `DittoCursorWorkArea.exe`。无法在线更新时可从[发布页](https://github.com/APPLEzPIE/ditto-cursor-desktop/releases/latest)手动下载。
 
 ## 设置
 

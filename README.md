@@ -21,7 +21,15 @@ Windows 桌面鼠标伙伴，支持十种形态、贴纸与立体动画、自定
 
 可选安装包使用 NSIS 3。在仓库根目录运行 `makensis.exe setup.nsi`。安装包和本地设置不纳入版本控制。
 
+## 发布更新
+
+在 Windows 上使用 PowerShell 7.3 以上版本、NSIS 3、Git 和已登录的 GitHub CLI。修改 `desktop/App.cs` 的 `AssemblyVersion`，在 `releases/v版本号.md` 写好发布说明并提交到本地 main。安装包版本和文件名自动取自编译结果。
+
+运行 `./release.ps1` 只执行测试和打包。运行 `./release.ps1 -Publish` 还会推送 main 和版本标签，上传安装包至草稿，校验 SHA-256 后公开并检查在线更新接口。如果 NSIS 不在 PATH，可追加 `-MakeNsis '路径\makensis.exe'`。
+
 ## 版本
+
+- 1.1.6 增加可选自动检查、确认后自动安装重启和发布脚本。
 
 - 1.1.5 短暂停步时沿行进方向站稳，连续挪动鼠标时不再反复转向正面。
 - 1.1.4 停步时先收脚站稳，再原地坐下，修复单脚悬空和后腿弯曲残留。

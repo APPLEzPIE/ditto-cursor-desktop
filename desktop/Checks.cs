@@ -47,10 +47,13 @@ namespace DittoDesktop
                 try
                 {
                     Check(!stored.HideInCapture,"pet is included in captures by default");
+                    Check(!stored.AutoCheck,"no background network checks by default");
+                    stored.AutoCheck=true;
                     stored.HideInCapture=true;
                     stored.Save(settings);
                     Options loaded=new Options();
                     loaded.Load(settings);
+                    Check(loaded.AutoCheck,"automatic update preference survives restart");
                     Check(loaded.HideInCapture,"restart restores capture exclusion");
                     Check(loaded.FollowDistance==50 && loaded.DotSize==14 && loaded.HideCursor && !loaded.ShowPin,"restart restores distance, dot, size and border");
                 }
@@ -102,6 +105,8 @@ namespace DittoDesktop
                 Check(!guard.Update(monitor,desktop,new Point(1512,1400),1.5,600),"ordinary popup region keeps dot");
                 Check(SpriteLayer.IsStartHost("StartMenuExperienceHost") && SpriteLayer.IsStartHost("SearchHost"),"Start and Search use system cursor");
                 Check(!SpriteLayer.IsStartHost("TextInputHost") && !SpriteLayer.IsStartHost("explorer"),"IME and desktop keep dot");
+                Check(Updates.InstallArguments(123,@"D:\测试 目录")==@"/S /UPDATE=123 /D=D:\测试 目录",
+                    "silent upgrade keeps path with spaces and waits for parent");
                 var latest=Updates.Parse("{\"tag_name\":\"v1.0.10\",\"assets\":[]}");
                 Check(latest.Version > new Version(1,0,9),"numeric update version comparison");
                 Check(Updates.Parse("{\"tag_name\":\"v"+Updates.Current+"\",\"assets\":[]}").Version==Updates.Current,

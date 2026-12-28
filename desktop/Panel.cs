@@ -153,17 +153,17 @@ namespace DittoDesktop
                     MessageBox.Show(this, "当前已是最新版本。", title);
                     return;
                 }
-                if (MessageBox.Show(this, "发现新版本 v" + release.Version + "，是否下载安装包？",
+                if (MessageBox.Show(this, "发现新版本 v" + release.Version + "。是否立即更新？下载校验后将自动备份、安装并重启，保留当前设置。",
                     title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 update.Text = "正在下载…";
                 string path = await System.Threading.Tasks.Task.Run(() => release.Download());
                 if (IsDisposed) return;
-                if (MessageBox.Show(this, "安装包已校验。是否退出桌面伙伴并启动安装向导？\n\n" + path,
-                    title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                update.Text = "正在安装…";
                 using (var installer = System.IO.File.OpenRead(path))
                 {
                     release.Verify(installer);
-                    System.Diagnostics.Process.Start(path, "/D=" + Application.StartupPath);
+                    using (var current = System.Diagnostics.Process.GetCurrentProcess())
+                        System.Diagnostics.Process.Start(path, Updates.InstallArguments(current.Id,Application.StartupPath));
                 }
                 exitAfterUpdate();
             }
