@@ -12,6 +12,7 @@ namespace DittoDesktop
         const int Lilac=0xd391f4;
         private readonly Volume volume = new Volume();
         internal bool Sticker=true;
+        private double tailSide, tailUp;
         private double gallop, strideFlex, stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
@@ -306,6 +307,8 @@ namespace DittoDesktop
             double settle=Ease((Curl-.06)/.90);
             prone=m.CanGallop ? settle : 0;
             gallop=m.CanGallop && moving ? Run*(1-prone) : 0;
+            tailSide=Math.Tanh(m.TailSide)*(1-Curl);
+            tailUp=Math.Tanh(m.TailUp)*(1-Curl);
             strideFlex=0;
             if(gallop>0)
             {

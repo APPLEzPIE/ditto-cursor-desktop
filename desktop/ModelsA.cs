@@ -61,16 +61,20 @@ namespace DittoDesktop
         private void APika()
         {
             const int sun = 0xFFDA42, cocoa = 0xA55832, ink = 0x452E39, ruby = 0xFF4E52;
-            double wag = Math.Sin(Time * 2.7) * .76 - Turn * 2.25 + Math.Sin(Beat - 1.5) * Walk;
+            double wag = (1-Curl)*(1-Walk)*2.65+4.9*tailSide+.85*Walk*Math.Sin(Beat-.32);
+            double rootWag=.84*Math.Sin(Time*2.7)*(1-Curl)+Walk*Math.Sin(Beat)-Turn;
             double drop = Flop * 1.9 - 3 * Run - 5 * Curl-11*prone;
-            double sweep = -11 - 3 * Run + 5*gallop - Spring * 1.2;
+            double sweep = -11 - 5.3*Walk*(1-gallop) - 3 * Run + 5*gallop - Spring * 1.2;
 
             // The brown root, thin elbow and broad lightning blade lag at different rates.
             drop-=gallop*(19.5+1.6*SpineExtension(.55));
-            double elbow=sweep-4.4*gallop;
-            Limb(cocoa, 2, 6, -5, 1.5, 8 + wag * .25, 7.7, -9, 1.4);
-            Limb(cocoa, 8 + wag * .25, 7.7, -9, 1.4, 6 + wag * .35, 10, -10, 1.2);
-            Limb(sun, 6 + wag * .35, 10, -10, 1.5, 13 + wag * .6, 12 + drop * .28, elbow, 1.9);
+            // Lift in the vertical plane as the spine tips from walking to running.
+            drop+=5.4*tailUp*Math.Cos(1.15*gallop);
+            sweep-=5.4*tailUp*Math.Sin(1.15*gallop)+1.9*tailSide;
+            double elbow=sweep-4.4*gallop+1.6*tailSide;
+            Limb(cocoa, 2, 6, -5, 1.5, 8 + rootWag * .7, 7.7, -9, 1.4);
+            Limb(cocoa, 8 + rootWag * .7, 7.7, -9, 1.4, 6 + rootWag, 10, -10, 1.2);
+            Limb(sun, 6 + rootWag, 10, -10, 1.5, 13 + wag * .6, 12 + drop * .28, elbow, 1.9);
             Limb(sun, 13 + wag * .6, 12 + drop * .28, elbow, 1.9,
                 10 + wag * .7, 15 + drop * .48, sweep+1.7*gallop, 2.25);
             Limb(sun, 10 + wag * .7, 15 + drop * .48, sweep+1.7*gallop, 2.35,
@@ -157,8 +161,8 @@ namespace DittoDesktop
         private void AEevee()
         {
             const int honey = 0xD68B52, chocolate = 0x714032, milk = 0xFFF0CA, chestnut = 0xBC693B;
-            double wag = (1-Curl)*1.2*Math.Sin(Time*2.9) + Walk*2.35*Math.Sin(Beat-.98) - Turn*2.45;
-            double raised = 1.8 * Flop - Run * 3.5 + Lift - Curl * 5;
+            double wag = 4.6*tailSide + Walk*1.1*Math.Sin(Beat-.51) - .85*Turn;
+            double raised = 4.2*tailUp + .92 * Flop - Run * 3.5 + Lift - Curl * 5;
             double stretchBack = SpineExtension();
             double gather = Math.Max(0, -stretchBack);
             double back = stand * (2.7 + .35 * Run) + 1.24 * stretchBack;
@@ -172,7 +176,7 @@ namespace DittoDesktop
             z+=11*Curl;
             Limb(honey, .8, 7, -6.7 - back, 2.12, x, y, z, 5.5, 1.75);
             Limb(honey, x, y, z, 5.35, x + 2.75-3*Curl, y + 4-4*Curl, z - 1+7*Curl, 4.13, 1.65);
-            Limb(milk, x + 2.7-3*Curl, y + 4.45-4*Curl, z - 1+7*Curl, 4.3, x + 4-11*tuckHead, y + 10-11*Curl, z - 2.4+17*tuckHead, .52, 1);
+            Limb(milk, x + 2.7-3*Curl, y + 4.45-4*Curl, z - 1+7*Curl, 4.3, x + 4-11*tuckHead+2.1*tailSide, y + 10-11*Curl+1.8*tailUp, z - 2.4+17*tuckHead+2.6*tailUp, .52, 1);
             Limb(milk, x + 2.2-3*Curl, y + 4.2-4*Curl, z + 1.6+5*Curl, 2.65, x + 1.4-3*Curl, y + 1, z + 2.17+7*Curl, .56);
             Ball(honey, 0, 8.2 + 1.18 * gather - .27 * stretchBack, -2.6 - .4 * back, 8.35, 7.6 - 1.03 * stand, 9.15 + back, 2);
             for (int s = -1; s <= 1; s += 2)

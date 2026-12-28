@@ -186,8 +186,26 @@ namespace DittoDesktop
                 using(var page=Graphics.FromImage(image))
                 {
                     page.TranslateTransform(64,64);
-                    foreach(int species in new[]{1,3,4})
+                    foreach(int species in new[]{1,3,4,5,9})
                     {
+                        var wag=new Motion(new Options{FormIndex=species});
+                        int inner=128, outer=0;
+                        for(int t=0;t<=4000;t+=80)
+                        {
+                            wag.Tick(dot,screen,1,t);
+                            // Fix the camera and body orientation to isolate the tail silhouette.
+                            wag.Yaw=wag.HeadYaw=wag.Turn=0;
+                            page.Clear(Color.Transparent);
+                            gaitRig.Draw(page,wag,72,false);
+                            int edge=0;
+                            for(int row=40;row<93;row++) for(int col=90;col<128;col++)
+                                if(image.GetPixel(col,row).A>175) edge=Math.Max(edge,col);
+                            inner=Math.Min(inner,edge); outer=Math.Max(outer,edge);
+                        }
+                        Check(outer-inner>=8 && inner>90,"visible idle tail sweep, form "+species);
+                        for(int t=4080;t<=14000;t+=80) wag.Tick(dot,screen,1,t);
+                        Check(Math.Abs(wag.TailSide)+Math.Abs(wag.TailUp)<.01,"quiet tail during sleep, form "+species);
+                        if(!wag.CanGallop) continue;
                         var runner=new Motion(new Options{FormIndex=species});
                         runner.Yaw=runner.HeadYaw=Math.PI/2;
                         runner.Walk=1;

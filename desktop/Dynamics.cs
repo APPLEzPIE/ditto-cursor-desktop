@@ -7,6 +7,8 @@ namespace DittoDesktop
     {
         internal double Time, Phase, Beat, Walk, Run, Yaw, HeadYaw, Pitch, Spring, Turn, Flop, Curl, Clearance;
         internal bool Rebound, Resting;
+        internal double TailSide, TailUp;
+        private double tailSideV, tailUpV;
         private double walkV, runV, yawV, headV, pitchV, springV, turnV, flopV, curlV;
         private double pace, heading, envelope, oldSpeed, oldElevation, inputX, inputY;
         private long nextRest, gestureAt;
@@ -69,6 +71,7 @@ namespace DittoDesktop
             if (reset)
             {
                 LookX=LookY=lookVX=lookVY=0;
+                TailSide=TailUp=tailSideV=tailUpV=0;
                 Yaw = HeadYaw = -.18; heading = 0;
                 yawV=headV=walkV=runV=pitchV=springV=turnV=flopV=curlV=0;
                 pace=Walk=Run=Pitch=Spring=Turn=Flop=Curl=envelope=oldSpeed=oldElevation=inputX=inputY=0;
@@ -149,6 +152,20 @@ namespace DittoDesktop
             double bounce = Math.Cos(Beat*2);
             double launch = Clamp((speed01-oldSpeed)/Math.Max(.01,dt)*.075,-1,1);
             oldSpeed = speed01;
+            if(CanGallop || RenderForm==5 || RenderForm==9)
+            {
+                // A loose tip trails the stride and swings outward on a turn.
+                // Braking lifts it, then the underdamped spring settles on its own.
+                double awake=locomotion && !Down ? 1-Ease(Curl) : 0;
+                double flick=Math.Pow(Math.Max(0,Math.Cos(Time*1.61)),8)*Math.Sin(Time*12.88);
+                double side=(1-Walk)*(.76*Math.Sin(Time*2.88)+.60*flick)
+                    +Walk*.81*Math.Sin(Beat-.46)-Turn*1.1+.42*LookX;
+                double up=(1-Walk)*(.57*Math.Sin(Time*2.88-.92)+.65*flick)
+                    +Walk*.86*Math.Sin(Beat+.68)-1.45*launch+.55*Prepare;
+                SpringStep(ref TailSide,ref tailSideV,awake*side,dt,17+6*Run,.63);
+                SpringStep(ref TailUp,ref tailUpV,awake*up,dt,16+7*Run,.49);
+            }
+            else TailSide=TailUp=tailSideV=tailUpV=0;
             double stress = (Walk*.30+Run*.18)*bounce + launch*1.03*(1-chase);
             if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
             if (action==Pose.Hold) stress=-.8;

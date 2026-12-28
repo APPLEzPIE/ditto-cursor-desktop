@@ -100,20 +100,26 @@ namespace DittoDesktop
 
             // Phase delay increases from the tail root to the flame. Braking
             // lifts the tip while a fast run streams it out behind the body.
-            double sweep = 1.45 * Math.Sin(Time * 2.3) + Flop + 1.6 * Turn;
-            double tailX = 15.8 + sweep - Run * 4.2 - Curl * 1.8;
+            double sweep = 5.6*tailSide+.55*Flop;
+            double tailX = 15.8 + 3.3*(1-Curl)*(1-Walk) + sweep - Run * 4.2 - Curl * 1.8;
             double tailY = 12.15 + .74 * Math.Sin(Time * 2.7 - .7)
                 - Flop * 1.9 + Lift * 2.4 - Run * 3.7 - Curl * 3.6;
             double tailZ = -6.65 - 8.4 * Run + Curl * 7.25 - Turn * 2.95;
             tailY-=10*prone+gallop*(13+1.6*SpineExtension(.54));
             tailZ+=2*gallop;
             tailZ-=6.4*prone;
+            // Let the tail clear the back in profile at walking speed.
+            tailZ-=10.8*Walk*(1-gallop);
             double midY = 5.4 + .4 * bob - 1.15 * Flop-4.7*gallop;
-            double midZ=tailZ-2+5*gallop;
+            double midZ=tailZ-2+5*gallop+3*Walk*(1-gallop);
+            double bend=11.8+.34*sweep-3.2*Run-1.4*Curl;
+            tailY+=5.6*tailUp*Math.Cos(1.15*gallop);
+            tailZ-=5.6*tailUp*Math.Sin(1.15*gallop)+2*tailSide;
+            midY+=.95*Walk*Math.Sin(Beat+.64);
             Limb(skin, .2, chest - 2.85, -3.2, 4.6, 5.85, midY, -9.1, 2.7, 1.8);
-            Limb(skin, 5.85, midY, -9.1, 2.7, tailX * .76, midY + 1.6,
+            Limb(skin, 5.85, midY, -9.1, 2.7, bend, midY + 1.6,
                 midZ, 1.93, 1.55);
-            Limb(skin, tailX * .76, midY + 1.6, midZ, 1.93,
+            Limb(skin, bend, midY + 1.6, midZ, 1.93,
                 tailX, tailY, tailZ, 1.19, 1.5);
             double fire = .58 * Math.Sin(Time * 13.4) + .36 * Math.Cos(Time * 19.3);
             double fx = tailX + .5 * Math.Cos(Time * 9.4);
@@ -122,7 +128,7 @@ namespace DittoDesktop
             double fy = tailY + 2.08;
             Ball(0xFF4533, fx, fy, tailZ, 3.64, 3.88, 3.22);
             Limb(0xFF4533, fx, fy + .7, tailZ, 3.29,
-                fx + .7 + fire, fy + 6.16 + fire, tailZ - 2 * Run, .38, 1.1);
+                fx + .7 + fire-.94*tailSide, fy + 6.16 + fire, tailZ - 3.4 * Run, .38, 1.1);
             Limb(0xFF7E26, fx + .59, fy + .2, tailZ + .5, 2.82,
                 fx - 1.65 + .48 * fire, fy + 4.25 - fire, tailZ + 1.25, .26);
             for (int s = -1; s <= 1; s += 2)
@@ -202,6 +208,10 @@ namespace DittoDesktop
             double tz = -5.64 - Run * 8.4;
             ty-=10*gallop;
             tz+=7*gallop;
+            tx+=4.5*tailSide+2.9*(1-Curl)*(1-Walk);
+            ty+=4.3*tailUp*Math.Cos(1.15*gallop);
+            tz-=4.3*tailUp*Math.Sin(1.15*gallop)+1.6*tailSide+9.4*Walk*(1-gallop);
+            ty=Math.Max(ty,4.6-10*gallop);
             Limb(water, 1.9, chest - 5.15, -4.55, 2.27, tx - 1.5, ty - .23, tz, 3.32, 1.3);
             Ball(water, tx, ty, tz, 4.84, 4.64, 3.92);
             for (int sign = -1; sign <= 1; sign += 2)
@@ -209,7 +219,7 @@ namespace DittoDesktop
                 double ax = 0, ay = 0, az = 0;
                 for (int i = 0; i <= 8; i++)
                 {
-                    double t = i * .663 + .24 * sway;
+                    double t = i * .663 + .24 * sway + .65*tailSide-.36*tailUp;
                     double r = 3.95 - .398 * i;
                     double x = tx - r * Math.Cos(t), y = ty + r * Math.Sin(t);
                     double z = tz + sign * (3.93 * Math.Sqrt(1 - r*r / 22.55) - .04);

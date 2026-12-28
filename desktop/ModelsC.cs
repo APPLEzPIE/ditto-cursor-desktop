@@ -195,11 +195,11 @@ namespace DittoDesktop
             Limb(coat, roll, 8.8, 1 + chest, 6.34, 0, 15.75-6*tuckHead, headZ - 1.3, 5.99, 1.65);
 
             // The large plume curves independently from its root as the hips turn.
-            double wag = (1-Curl)*1.39 * Math.Sin(Time * 2.76) + 1.66 * cat - Turn * 2.15;
-            double swish = (1-Curl)*2.39 * Math.Sin(Time * 2.76 - .87) + .9 * Flop;
-            double tx = 10.17 + wag * .32 - Run * 3;
+            double wag = 6.1*tailSide + 1.66*cat - Turn;
+            double swish = 6.3*tailUp + .9*Flop;
+            double tx = 10.17 + wag * .56 - Run * 3;
             double tail = SpineExtension(.66);
-            double ty = 11.43 + stand * 1.6 + swish * .27 + 1.73 * Lift - 1.15 * tail;
+            double ty = 11.43 + stand * 1.6 + swish * .47 + 1.73 * Lift - 1.15 * tail;
             double tz = -9.96 - Run * 3.9 - 1.65 * back + 1.5 * (stretchBack - tail);
             tx+=3.3*Curl;
             ty-=6.7*Curl;
@@ -209,8 +209,8 @@ namespace DittoDesktop
             double tipX=tx+4.76-5*tuckHead, tipY=ty+4.2-4.6*Curl, tipZ=tz-1.5+10*Curl;
             Limb(coat, tx,ty,tz,3.78, bandX,bandY,bandZ,3.91);
             Limb(gold, bandX,bandY,bandZ,3.83, tipX,tipY,tipZ,3.12, .44);
-            Limb(coat, tipX,tipY,tipZ,3.24, 18.41+wag*.48-Run*5-14*tuckHead,
-                20.92+swish+Lift*1.61-18*Curl-1.6*tail, tz-2.6-Run*3.22+16*tuckHead, .44);
+            Limb(coat, tipX,tipY,tipZ,3.24, 18.41+wag*1.12-Run*5-14*tuckHead,
+                20.92+swish+Lift*1.61-18*Curl-1.6*tail, tz-2.6-Run*3.22+16*tuckHead+1.9*tailUp, .44);
             for (int s = -1; s <= 1; s += 2)
             {
                 double front = PawPhase(s, false), rear = PawPhase(s, true);

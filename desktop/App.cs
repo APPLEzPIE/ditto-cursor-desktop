@@ -9,7 +9,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.0.20.0")]
+[assembly: AssemblyVersion("1.0.21.0")]
 
 namespace DittoDesktop
 {
