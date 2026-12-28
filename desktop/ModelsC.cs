@@ -133,7 +133,7 @@ namespace DittoDesktop
                     swing * 2.15 + s * Flop * .86;
                 double mz = 1.15 + 2.22 * Lift + 8.4 * Curl - (5.6 + 2 * Run) * swing;
                 mx+=s*3.6*supine;
-                my+=.65*supine-12*supine*(1-supine);
+                my-=supine*(2.1+13*(1-supine));
                 mz+=(-3.75+.45*breath)*supine;
                 Limb(blue, shift + s * 10.85, shoulder - 3, -.15, 4.64, mx, my, mz, 3.88, 1.57);
                 for (int j = -1; j <= 1; j++)
@@ -143,9 +143,13 @@ namespace DittoDesktop
 
             double headY = 24.5 + .52 * sag + .3 * slow - Curl * 1.3;
             double headZ = 1.56 + Curl * 1.68 - Run * .61;
-            headY+=5.45*supine;
-            headZ-=10.25*supine;
-            Head(headY - 3+3*supine, headZ);
+            // Nest the cheek against the near shoulder, clear of the rising belly.
+            if(supine>.01)
+                Ball(blue,-3,20.8,-4.3,9*supine,10*supine,8.4*supine,2.2*supine);
+            root-=baseX*(4.1*supine);
+            headY+=2.6*supine;
+            headZ-=8.9*supine;
+            Head(headY-3, headZ);
             Ball(blue, 0, headY, headZ, 10.61, 9.57, 9.15, 2.68);
             Ball(cream, 0, headY - .91, headZ + 5.93, 8.33, 4.67, 4.26, 1.67);
             for (int s = -1; s <= 1; s += 2)

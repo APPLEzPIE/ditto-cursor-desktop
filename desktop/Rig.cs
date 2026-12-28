@@ -44,21 +44,21 @@ namespace DittoDesktop
         private void Head(double pivotY,double pivotZ=0)
         {
             double lie=prone+supine;
-            double a=headAngle*(1-lie), c=Math.Cos(a),s=Math.Sin(a);
+            double a=headAngle*(1-lie)-1.35*supine, c=Math.Cos(a),s=Math.Sin(a);
             double look=gaze-.36*(pose==Pose.Spin ? pitch-2*PI*p : pitch);
-            // Keep the cheek facing out while the torso settles on its belly or back.
-            look+=(.06*prone-.34*supine-pitch-look)*lie;
+            // A reclining bear turns on the shoulder axis without undoing the torso pitch.
+            look+=(.06*prone-pitch-look)*prone+(.05-look)*supine;
             ox=baseX*c-baseZ*s;
             Vec front=baseX*s+baseZ*c;
             oy=baseY*Math.Cos(look)+front*Math.Sin(look);
             oz=front*Math.Cos(look)-baseY*Math.Sin(look);
             if(lie>0)
             {
-                double turn=.94*prone-1.59*supine;
+                double turn=.94*prone;
                 Vec right=ox;
                 ox=right*Math.Cos(turn)-oz*Math.Sin(turn);
                 oz=right*Math.Sin(turn)+oz*Math.Cos(turn);
-                double tilt=-.12*prone-.20*supine;
+                double tilt=-.12*prone-.53*supine;
                 right=ox;
                 ox=right*Math.Cos(tilt)+oy*Math.Sin(tilt);
                 oy=oy*Math.Cos(tilt)-right*Math.Sin(tilt);
