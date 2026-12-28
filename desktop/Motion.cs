@@ -338,7 +338,7 @@ namespace DittoDesktop
             {
                 double away=Distance(p,watchSeat)/dpi;
                 double reach=watchDistance+Math.Max(8,options.Size*.23);
-                if(away<=reach && !(Down && Distance(p,press)>7*dpi))
+                if((away<=reach || (walkingHome && Distance(p,stopPoint)<=2.5*dpi)) && !(Down && Distance(p,press)>7*dpi))
                 {
                     // A sensor wobble should not cause a full glance or a paw strike.
                     interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-2.5)/11));
@@ -384,13 +384,62 @@ namespace DittoDesktop
             return TrailTarget(p,area,dpi,radius,reset,now);
         }
 
+        private Point stopPoint, approach;
+        private long stillSince;
+        private bool walkingHome;
+        private double stand;
+
+        private Point Settle(Point p,Point goal,Rectangle area,int radius,double dpi,long now,bool reset)
+        {
+            stand=0;
+            if(reset || returning || Down || action!=Pose.Idle || Distance(p,stopPoint)>2.5*dpi)
+            {
+                stopPoint=p;
+                stillSince=now;
+                walkingHome=false;
+                return goal;
+            }
+            // Let the last stride or landing finish before circling the dot.
+            long elapsed=Math.Min(now-stillSince-145,now-chaseStart-390);
+            if(elapsed<0) return goal;
+            double length=watchDistance*dpi;
+            Point home=FitTrail(stopPoint,area,radius,length,stopPoint.X-length,
+                stopPoint.Y-Math.Min(.115*ScaleSize,.17*length));
+            if(!walkingHome)
+            {
+                if(Distance(goal,home)<=2.5*dpi) return goal;
+                if(watching && (now-stillSince<900 || now-swatAt<650)) return goal;
+                approach=goal;
+                walkingHome=true;
+                stillSince=now-145;
+                elapsed=0;
+                watching=true;
+                watchOrigin=watchStart=stopPoint;
+                interest=0;
+                swatAt=-2000;
+            }
+            double start=Math.Atan2(approach.Y-stopPoint.Y,approach.X-stopPoint.X);
+            double turn=Angle(Math.Atan2(home.Y-stopPoint.Y,home.X-stopPoint.X)-start);
+            double r=Distance(approach,stopPoint), end=Distance(home,stopPoint);
+            double duration=190+Math.Abs(turn)*(r+end)*.5/(.23*dpi);
+            double t=Ease(elapsed/duration);
+            double a=start+turn*t;
+            r+=(end-r)*t;
+            watchSeat=new Point(Limit(stopPoint.X+r*Math.Cos(a),area.Left+radius,area.Right-radius),
+                Limit(stopPoint.Y+r*Math.Sin(a),area.Top+radius,area.Bottom-radius));
+            stand=1-Ease((elapsed-duration-50)/150);
+            if(stand<=0) walkingHome=false;
+            return watchSeat;
+        }
+
         private long sampleTime;
         private double tiptoe;
         private Point TrailTarget(Point p, Rectangle area, double dpi, int radius, bool reset, long now)
         {
             double length=options.FollowDistance*dpi;
             double lift=Math.Min(.115*ScaleSize,.17*length);
-            if(reset)
+            // The release animation already carries the pet back to its seat.
+            if(reset || (action==Pose.Tap && dropped && lastTick<=actionStart))
             {
                 path.Clear();
                 path.Add(new Point(p.X-(int)Math.Ceiling(50*dpi*1.45),p.Y));
@@ -431,6 +480,11 @@ namespace DittoDesktop
             // Sidestep alongside a slowly moving toy with the dot in front.
             tx+=(p.X-tx)*.68*tiptoe;
             ty+=(p.Y-.94*length-ty)*tiptoe;
+            return FitTrail(p,area,radius,length,tx,ty);
+        }
+
+        private static Point FitTrail(Point p,Rectangle area,int radius,double length,double tx,double ty)
+        {
             double edge=radius+length;
             double left=Ease((area.Left+edge-p.X)/edge), right=Ease((p.X-area.Right+edge)/edge);
             double top=Ease((area.Top+edge-p.Y)/edge), bottom=Ease((p.Y-area.Bottom+edge)/edge);
@@ -572,6 +626,7 @@ namespace DittoDesktop
                 tiptoe=0;
             }
             Point goal=Follow(p,area,dpi,radius,reset,now);
+            goal=Settle(p,goal,area,radius,dpi,now,reset);
             lastGoal=goal;
             // Ignore the same dead zone for the idle timer as for the gaze.
             if(watching && action==Pose.Idle && !Down && interest==0 && Distance(p,prev)<=3*dpi) p=prev;
@@ -652,7 +707,7 @@ namespace DittoDesktop
             if (action!=Pose.Spin) Tuck=0;
             if (!Down && action == Pose.Idle && now - lastInput >= 12500) Play(Pose.Sleep, now, 0);
             Animation = action;
-            if (action == Pose.Idle && (returning || !watching && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi)))
+            if (action == Pose.Idle && (returning || walkingHome || !watching && (now - lastMove < 100 || Math.Abs(vx) + Math.Abs(vy) > 95 * dpi)))
                 Animation = vx < 0 ? Pose.Left : Pose.Right;
             Integrate(p, now, dpi, dt, reset,pointerDX,pointerDY);
             if(action==Pose.Copy)

@@ -373,6 +373,16 @@ namespace DittoDesktop
                     turnStep=Math.Max(turnStep,Math.Abs(Math.Atan2(Math.Sin(steps.Yaw-before),Math.Cos(steps.Yaw-before))));
                 }
                 Check(turnStep<.29 && Math.Cos(steps.Yaw)>.95,"smooth quarter turn");
+                foreach(int frame in new[]{8,16,32})
+                {
+                    Motion resume=new Motion(new Options{FollowDistance=36});
+                    for(int t=0;t<=960;t+=frame)
+                        resume.Tick(new Point(850-Math.Min(t,640)/2,350),screen,1,t);
+                    Check(resume.Walk>.7 && resume.Center.Y<342,"step around stopped pointer "+frame);
+                    for(int t=frame;t<=480;t+=frame)
+                        resume.Tick(new Point(530+t/2,350),screen,1,960+t);
+                    Check(resume.Center.X>685 && resume.Walk>.8,"interrupt return with new pursuit "+frame);
+                }
                 Motion trail=new Motion(new Options());
                 Point cursor=pt;
                 int clock=0;
@@ -385,8 +395,18 @@ namespace DittoDesktop
                         trail.Tick(cursor,screen,1,clock+=16);
                     }
                     Check((cursor.X-trail.Center.X)*dir.X+(cursor.Y-trail.Center.Y)*dir.Y>25,"trail behind "+dir);
-                    for(int i=0;i<55;i++) trail.Tick(cursor,screen,1,clock+=16);
-                    Check((cursor.X-trail.Center.X)*dir.X+(cursor.Y-trail.Center.Y)*dir.Y>=20,"keep arrival side "+dir);
+                    Motion fresh=new Motion(new Options());
+                    fresh.Tick(cursor,screen,1,0);
+                    for(int i=0;i<75;i++)
+                    {
+                        Point before=trail.Center;
+                        trail.Tick(cursor,screen,1,clock+=16);
+                        if(i==10) Check(trail.Walk>.55,"stay standing after stop "+dir);
+                        if(i==20 && dir.X!=1) Check(trail.Walk>.55 && trail.Run<.2,"walk back to seat "+dir);
+                        if(i>10 && (Math.Abs(before.X-trail.Center.X)>5 || Math.Abs(before.Y-trail.Center.Y)>5))
+                            throw new InvalidOperationException("jump on return to seat");
+                    }
+                    Check(trail.Center==fresh.Center && trail.Walk<.02,"sit at initial offset "+dir);
                     Point parked=trail.Center;
                     for(int i=0;i<40;i++) trail.Tick(new Point(cursor.X+i%2,cursor.Y),screen,1,clock+=16);
                     Check(Math.Abs(parked.X-trail.Center.X)<=2 && Math.Abs(parked.Y-trail.Center.Y)<=2,"ignore tiny reversals");

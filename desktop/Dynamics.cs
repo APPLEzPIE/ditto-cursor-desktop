@@ -77,21 +77,22 @@ namespace DittoDesktop
                 pace=Walk=Run=Pitch=Spring=Turn=Flop=Curl=envelope=oldSpeed=oldElevation=inputX=inputY=0;
             }
 
-            bool play=watching && !returning && action==Pose.Idle && !Down;
+            bool selfMoving=returning || walkingHome;
+            bool play=watching && !selfMoving && action==Pose.Idle && !Down;
             if(watching) dx=dy=0;
             double focus=play ? interest*(1-Ease((now-lastMove-350)/1100.0)) : 0;
             double radius=Math.Max(14,options.FollowDistance*(1-.34*focus))*dpi;
             SpringStep(ref LookX,ref lookVX,focus*Clamp((p.X-x)/radius,-1,1),dt,17,.94);
             double down=action==Pose.Idle && !Down && !watching ? tiptoe*(1-Ease((now-lastMove-180)/650.0)) : 0;
             SpringStep(ref LookY,ref lookVY,Math.Max(down,focus)*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
-            double follow=returning ? 1 : 1-Math.Exp(-dt*19);
-            double driveX=returning ? vx : dx/Math.Max(dt,.006);
-            double driveY=returning ? vy : dy/Math.Max(dt,.006);
+            double follow=selfMoving ? 1 : 1-Math.Exp(-dt*19);
+            double driveX=selfMoving ? vx : dx/Math.Max(dt,.006);
+            double driveY=selfMoving ? vy : dy/Math.Max(dt,.006);
             inputX+=(driveX/dpi-inputX)*follow;
             inputY+=(driveY/dpi-inputY)*follow;
             double speed=Math.Sqrt(inputX*inputX+inputY*inputY);
             double distance = Math.Sqrt((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y))/dpi;
-            double activity = returning ? 1 : 1 - Ease((now-lastMove-80)/225.0);
+            double activity = selfMoving ? 1 : 1 - Ease((now-lastMove-80)/225.0);
             bool locomotion = action == Pose.Idle;
             if (speed>18 && (activity>0 || speed>150))
             {
@@ -106,16 +107,21 @@ namespace DittoDesktop
             // Smooth the travelling speed across mouse reports and turns. Footfall
             // frequency rises continuously even while the stride is lengthening.
             double bodySpeed = Math.Sqrt(vx*vx+vy*vy)/dpi;
-            double travelSpeed=locomotion && (returning || !watching) ? Math.Min(1100,.62*speed+.38*Math.Min(bodySpeed,speed+85)) : 0;
+            double travelSpeed=locomotion && (selfMoving || !watching) ? Math.Min(1100,.62*speed+.38*Math.Min(bodySpeed,speed+85)) : 0;
             if(returning) pace=travelSpeed;
             else pace+=(travelSpeed-pace)*(1-Math.Exp(-dt*(travelSpeed>pace?22:29)));
             double weight=locomotion ? Ease((pace-4)/23)*(.53+.47*Ease((pace-20)/60))*(1-chase) : 0;
+            if(locomotion && !Down)
+            {
+                double pause=!watching && now-lastMove>35 && Walk>.3 ? 1-Ease((now-lastMove-210)/160.0) : 0;
+                weight=Math.Max(weight,Math.Max(stand,pause));
+            }
             SpringStep(ref Walk,ref walkV,weight,dt,24,.88);
             // Give the forepaws time to plant before the first bound.
-            double runTarget=CanGallop ? Ease((pace-155)/225) : Ease((pace-160)/320);
+            double runTarget=walkingHome ? 0 : CanGallop ? Ease((pace-155)/225) : Ease((pace-160)/320);
             SpringStep(ref Run,ref runV,locomotion?runTarget*(1-chase):0,dt,returning ? 24 : CanGallop ? 13 : 18,CanGallop ? .94 : .85);
             double rate=.80+3.65*(1-Math.Exp(-pace/(335*Math.Sqrt(options.Size/36.0))));
-            Beat = (Beat + dt * 2*Math.PI*rate*Ease(Walk/.48)) % (2*Math.PI);
+            Beat = (Beat + dt * 2*Math.PI*rate*Ease(Walk/.48)*Ease(pace/24)) % (2*Math.PI);
 
             double curious = locomotion && !Down ? Ease((speed-4)/12)*(1-Ease((speed-20)/35))*activity : 0;
             double targetWeight=locomotion?Math.Max(chase,Ease((speed-7)/48)*activity*(1-.78*curious)):0;
