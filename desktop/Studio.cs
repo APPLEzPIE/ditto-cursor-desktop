@@ -168,7 +168,7 @@ namespace DittoDesktop
                     rig.Draw(g,m,120,true);
                     g.ResetTransform();
                     Pointer(g,point,m.Down);
-                    string name=f<199?"移动  ·  转身跟随":f<242?"单击  ·  弹跳":f<342?"拖拽  ·  拉伸与回弹":
+                    string name=f<199?"移动  ·  转身跟随":f<242?"单击  ·  弹跳":f<342?"拖拽  ·  迈步推行":
                         f<404?"滚轮  ·  翻滚":f<452?"双击  ·  变身":f<620?"移动  ·  耳朵和尾巴的惯性":
                         f<657?"单击  ·  弹跳":f<762?"移动  ·  急停转向":"变回原形";
                     g.DrawString(name,label,ink,width/2,476,format);

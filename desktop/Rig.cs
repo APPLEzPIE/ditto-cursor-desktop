@@ -15,6 +15,7 @@ namespace DittoDesktop
         private double tailSide, tailUp;
         private double gallop, strideFlex, stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
+        private double push;
         private Vec contact;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
         private double tuckHead, twitch, alert, prone, supine, sideRest;
@@ -72,6 +73,15 @@ namespace DittoDesktop
         // Offset the end of an attached limb in screen space as the body turns.
         private void Reach(ref double x,ref double y,ref double z,double limit)
         {
+            if(push>0)
+            {
+                // Brace both palms at the same height while the hind feet step.
+                double span=id==10 ? 0 : Math.Sign(x)*(id==8 ? 7 : 5.1);
+                x+=(span-x)*push;
+                y+=(13.4-rise-bob+18*Math.Tan(pitch)-y)*push;
+                z+=(18.5-z)*push;
+                return;
+            }
             if(prepare+swat<=0) return;
             bool forepaw=id==2 || id==5 || id==9;
             // Raise the front paw clear of the chest before reaching out.
@@ -227,7 +237,7 @@ namespace DittoDesktop
                 double ey=16.35-1.94*s+8.8*up+1.8*beat+1.4*Flop-6.6*Curl-4*flatten;
                 if(Sticker)ey+=.68*wave-1.22*s+beat*.78;
                 double ez=1.54-beat*5.15+2.2*up-2.3*Run+3.6*Curl;
-                if(s==pawSide) Reach(ref ex,ref ey,ref ez,14);
+                if(push>0 || s==pawSide) Reach(ref ex,ref ey,ref ez,14);
                 double width=4.55-.24*s;
                 Limb(Lilac,s*8.5,14.5,0,6.45,ex,ey,ez,width,5.0);
                 Ball(Lilac,ex,ey,ez,width,4.46+.36*Flop,5.26,1.8);
@@ -244,7 +254,6 @@ namespace DittoDesktop
             baseZ=Rotate(0,0,Math.Sqrt(widen)*scale*(1-.17*supine));
             // Place feet on the ground while standing and rotate through the centre during a roll.
             double anchor=14.6-dy-jump-bob-15*stretch*scale;
-            if(pose==Pose.Drag) anchor+=15*(stretch-1);
             anchor+=prone*(id==1 ? 4 : 2.8)+supine*4.25-sideRest*.4;
             // As the legs fold, transfer weight onto the forearms before the chin lands.
             anchor+=gallop*(1.5+.7*strideFlex)+3.5*prone*(1-prone)+5*sideRest*(1-sideRest);
@@ -262,6 +271,7 @@ namespace DittoDesktop
         private void PoseFor(Motion m)
         {
             id=m.RenderForm;pose=m.Animation;p=m.Phase;
+            push=Ease(m.Push);
             Time=m.Time;Beat=m.Beat;
             double strideWeight=1-m.FootPlant;
             Walk=Clamp(m.Walk)*strideWeight;
@@ -283,7 +293,7 @@ namespace DittoDesktop
             if(id==0)
             {
                 // Keep the face and the opposing arm swings visible in profile.
-                double side=Clamp(m.Walk)*Math.Sin(yaw);
+                double side=(1-push)*Clamp(m.Walk)*Math.Sin(yaw);
                 yaw-=.61*side;
                 headAngle-=.15*side;
                 pitch+=.12*Run*Math.Sin(Beat*2-.6);
@@ -291,7 +301,7 @@ namespace DittoDesktop
             }
             // Lift the torso independently of planted feet.
             bool moving=pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right;
-            stand=moving && !m.Dropping ? Ease(m.Walk*1.65)*(1-Curl) : 0;
+            stand=Math.Max(push,moving ? Ease(m.Walk*1.65)*(1-Curl) : 0);
             rise=0;
             if(id==10) bob=Walk*(1.5+Run)*(.5-.5*Math.Cos(Beat*2));
             if(stand>0 && id!=0 && id!=10)
@@ -398,25 +408,15 @@ namespace DittoDesktop
                 expression=Lift;
                 wink=Math.Max(wink,Clamp(-m.IdleStretch*1.55));
             }
-            if (pose==Pose.Drag || m.Dropping)
+            if(push>0)
             {
-                double hold=m.Dropping ? 1-Ease(p/.42) : Ease(p/.155);
-                double land=m.Dropping ? Pulse(p,.345,.078) : 0;
-                double bounce=m.Dropping ? Pulse(p,.56,.12) : 0;
-                double flutter=Math.Sin(Time*14);
-                Walk=Run=bob=0;
-                double sway=Math.Sin(m.DragAngle);
-                yaw=yaw*(1-hold)+.26*sway;
-                headAngle=-.42*sway;
-                roll=m.DragAngle+.045*hold*flutter;
-                pitch=-.17*hold+.14*land;
-                gaze=-.19*hold;
-                Lift=hold*(.57+.24*flutter);
-                Flop+=hold*(.38*flutter-.67*sway);
-                squash=.13*hold+m.DragStretch-.32*land+.16*bounce;
-                jump=6.8*bounce;
-                wink=Math.Max(wink,land);
-                expression=.85*bounce;
+                double effort=push*(.55+.45*m.PushForce);
+                pitch+=(.32-pitch)*effort;
+                headAngle+=(-.33*Math.Sin(yaw)-headAngle)*push;
+                gaze-=.16*effort;
+                roll*=1-.7*push;
+                squash-=.07*effort;
+                bob*=1-.85*push;
             }
             else if (pose==Pose.Tap)
             {
@@ -467,7 +467,7 @@ namespace DittoDesktop
                 jump=7.7*Pulse(p,.55,.19); Lift=.58*Pulse(p,.63,.25);
             }
             stretch=Math.Max(.4,1+squash);
-            if(id==1||id==5||id==9) stretch=Math.Min(stretch,pose==Pose.Drag ? 1.58 : (55-jump-bob)/(41.0+rise));
+            if(id==1||id==5||id==9) stretch=Math.Min(stretch,(55-jump-bob)/(41.0+rise));
             widen=Math.Min(1.33,1/Math.Sqrt(stretch));
         }
 
@@ -499,14 +499,13 @@ namespace DittoDesktop
             }
             else Shape(scale,swat*5.4*Math.Tanh(swatX/18),-swat*4.7*Math.Tanh(swatY/18),0);
             if(id==0) volume.Settle(1.85*scale);
-            bool grounded=pose!=Pose.Drag && (!m.Dropping || p>.24);
-            Bitmap image=Sticker?volume.PaperFinish(id,grounded):volume.Finish();
+            Bitmap image=Sticker?volume.PaperFinish(id,true):volume.Finish();
             GraphicsState state=g.Save();
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.PixelOffsetMode=PixelOffsetMode.HighQuality;
             g.InterpolationMode=InterpolationMode.HighQualityBilinear;
             g.ScaleTransform(size/36f,size/36f);
-            if(!Sticker && grounded)
+            if(!Sticker)
             {
                 if(split<=.01) Shadow(g,0,scale,jump+bob);
                 else for(int i=0;i<Math.Ceiling(copies);i++)
@@ -514,27 +513,6 @@ namespace DittoDesktop
                     double a=i*2*PI/Math.Max(2,copies);
                     double growth=Ease(copies-i);
                     if(growth>.02) Shadow(g,separationX*Math.Cos(a)*growth,scale*growth,Math.Max(0,separationX*Math.Sin(a)));
-                }
-            }
-            if(pose==Pose.Drag && effects)
-            {
-                double dx=(m.Grip.X-m.Center.X)*36.0/m.ScaleSize;
-                double dy=(m.Grip.Y-m.Center.Y)*36.0/m.ScaleSize;
-                double distance=Math.Sqrt(dx*dx+dy*dy);
-                double alpha=Ease(p/.14)*Ease((distance-18)/12)*(1-Ease((distance-74)/18));
-                if(alpha>.02)
-                {
-                    float ex=(float)(dx*(1-7/distance)),ey=(float)(dy*(1-7/distance));
-                    using(Pen rim=new Pen(Color.FromArgb((int)(223*alpha),255,255,255),3.6f))
-                    using(Pen cord=new Pen(Color.FromArgb((int)(245*alpha),155,103,196),1.65f))
-                    using(Brush bead=new SolidBrush(Color.FromArgb((int)(255*alpha),248,186,64)))
-                    {
-                        float bend=(float)(6*Math.Sin(m.DragAngle));
-                        foreach(Pen pen in new[]{rim,cord})
-                            g.DrawBezier(pen,0,0,ex*.36f+bend,ey*.33f,ex*.8f+bend,ey*.75f,ex,ey);
-                        g.DrawEllipse(rim,ex-2,ey-2,4,4);
-                        g.FillEllipse(bead,ex-2.7f,ey-2.7f,5.4f,5.4f);
-                    }
                 }
             }
             g.DrawImage(image,new Rectangle(-44,-44,88,88),0,0,image.Width,image.Height,GraphicsUnit.Pixel);

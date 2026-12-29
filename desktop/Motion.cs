@@ -33,14 +33,8 @@ namespace DittoDesktop
         internal int RenderForm { get { return Animation == Pose.Morph && Phase < .46 ? oldForm : options.FormIndex; } }
         internal bool CanGallop { get { return RenderForm==1 || RenderForm==3 || RenderForm==4; } }
         internal bool Busy { get { return Down || action != Pose.Idle; } }
-        internal double DragAngle, DragStretch;
-        internal Point Grip;
-        internal bool Dropping { get { return Animation==Pose.Tap && dropped; } }
-        private bool dropped;
-        private double swingV, dragStretchV, handX, handY, tilt;
-        private long flipStart=-1000;
-        private int flipDirection;
-        private Point releasePoint;
+        internal double Push, PushForce;
+        private double pushHeading, handX, handY;
 
         internal Motion(Options prefs)
         {
@@ -59,13 +53,11 @@ namespace DittoDesktop
         private void Play(Pose next, long now, int duration)
         {
             actionStart = now;
-            dropped=next==Pose.Tap && action==Pose.Drag;
-            if (next==Pose.Tap) Rebound=action==Pose.Hold || dropped;
-            if (dropped) { releasePoint=Center; duration=530; vx=vy=0; }
+            if (next==Pose.Tap) Rebound=action==Pose.Hold;
             if (next==Pose.Drag)
             {
-                DragAngle=DragStretch=swingV=dragStretchV=handX=handY=tilt=0;
-                flipStart=-1000;
+                pushHeading=Yaw;
+                handX=handY=PushForce=0;
             }
             action = next;
             until = duration == 0 ? long.MaxValue : now + duration;
@@ -102,7 +94,19 @@ namespace DittoDesktop
             if ((flags & 2) != 0 && Down)
             {
                 Down = false;
-                if (action == Pose.Drag || action == Pose.Hold || now - pressedAt > 435 || Distance(p, press) > 7 * dpi)
+                if(action==Pose.Drag)
+                {
+                    action=Pose.Idle;
+                    lastTapTime=-10000;
+                    lastStride=now;
+                    heading=Yaw;
+                    vx=vy=0;
+                    watching=true;
+                    watchSeat=Center;
+                    watchOrigin=watchStart=p;
+                    interest=0;
+                }
+                else if (action == Pose.Hold || now - pressedAt > 435 || Distance(p, press) > 7 * dpi)
                 {
                     lastTapTime = -10000;
                     Play(Pose.Tap, now, 380);
@@ -312,7 +316,7 @@ namespace DittoDesktop
             Swat*=release;
             Miss*=release;
             if(reset) nextSwat=now;
-            if(reset || watchDistance!=options.FollowDistance || action==Pose.Drag || Dropping)
+            if(reset || watchDistance!=options.FollowDistance || action==Pose.Drag)
             {
                 watching=false;
                 swatAt=-2000;
@@ -429,8 +433,7 @@ namespace DittoDesktop
         {
             double length=options.FollowDistance*dpi;
             double lift=Math.Min(.115*ScaleSize,.17*length);
-            // The release animation already carries the pet back to its seat.
-            if(reset || (action==Pose.Tap && dropped && lastTick<=actionStart))
+            if(reset)
             {
                 path.Clear();
                 Point seat=Home(p,area,radius,dpi);
@@ -490,64 +493,26 @@ namespace DittoDesktop
             return new Point(Limit(tx,area.Left+radius,area.Right-radius),Limit(ty,area.Top+radius,area.Bottom-radius));
         }
 
-        // A moving support drives the swing. A sudden reversal supplies a larger
-        // impulse than steady travel, and the vertical stretch settles separately.
-        private void Swing(Point p, Rectangle area, int radius, double dpi, double dt,
-            long now, ref int goalX, ref int goalY)
+        // Keep the cursor just ahead of the hands. Rotate around it on a
+        // reversal, and keep the last direction when the pointer stops.
+        private void PushTarget(Point p, Rectangle area,int radius,double dpi,double dt,
+            ref int goalX,ref int goalY)
         {
-            if(action==Pose.Drag)
+            double elapsed=Math.Max(.008,dt);
+            double filter=1-Math.Exp(-elapsed*32);
+            handX+=((p.X-prev.X)/elapsed-handX)*filter;
+            handY+=((p.Y-prev.Y)/elapsed-handY)*filter;
+            double speed=Math.Sqrt(handX*handX+handY*handY);
+            if(speed>10*dpi)
             {
-                Grip=p;
-                double elapsed=Math.Max(.008,dt);
-                // Filter pointer velocity in logical pixels per second. A hard
-                // reversal of a sustained pull adds one turn in the release direction.
-                double sx=Clamp((p.X-prev.X)/(dpi*elapsed),-2600,2600);
-                double sy=Clamp((p.Y-prev.Y)/(dpi*elapsed),-2600,2600);
-                double prior=Math.Sqrt(handX*handX+handY*handY);
-                double raw=Math.Sqrt(sx*sx+sy*sy);
-                if(prior>1050 && raw>1100 && sx*handX+sy*handY<-.8*prior*raw && now-flipStart>540)
-                {
-                    flipStart=now;
-                    flipDirection=Math.Sign(Math.Abs(handX)>Math.Abs(handY) ? -handX : handY);
-                }
-                double filter=1-Math.Exp(-elapsed*30);
-                handX+=(sx-handX)*filter;
-                handY+=(sy-handY)*filter;
-                double speed=Math.Sqrt(handX*handX+handY*handY);
-                double impulse=Clamp(Math.Abs(speed-prior)/elapsed/24000,0,1);
-                // The trailing direction takes over from gravity as speed builds.
-                // Follow the shortest angular arc across the +/- pi boundary.
-                double gravity=650-410*Ease((speed-340)/520);
-                double aim=Math.Atan2(handX,gravity-handY);
-                double force=Ease((speed-70)/1350);
-                double delta=Angle(aim-tilt);
-                SpringStep(ref tilt,ref swingV,tilt+delta,dt,17+7*force,.50+.22*force);
-                tilt=Angle(tilt);
-                double flip=Clamp((now-flipStart)/440.0,0,1);
-                DragAngle=Angle(tilt+flipDirection*2*Math.PI*Ease(flip));
-                double tension=.49*force+.16*impulse+.18*Clamp(Math.Abs(swingV)/14,0,1)
-                    +.18*Math.Sin(Math.PI*flip);
-                SpringStep(ref DragStretch,ref dragStretchV,Math.Min(.63,tension),dt,21,.49);
-                DragStretch=Clamp(DragStretch,-.12,.68);
-                double lift=Ease((now-actionStart)/135.0);
-                double length=ScaleSize*(.98+.72*DragStretch)+4*dpi;
-                double edge=Ease((p.Y+radius+length-area.Bottom)/length);
-                double side=press.X<area.Left+area.Width*.5 ? 1 : -1;
-                double dx=-Math.Sin(DragAngle)*(1-edge)+side*edge;
-                double dy=Math.Cos(DragAngle)*(1-edge)-edge*Ease((radius+length-Math.Min(p.X-area.Left,area.Right-p.X))/length);
-                goalX=Limit(goalX+lift*(p.X+length*dx-goalX),area.Left+radius,area.Right-radius);
-                goalY=Limit(goalY+lift*(p.Y+length*dy-goalY),area.Top+radius,area.Bottom-radius);
+                double turn=Angle(Math.Atan2(handX,handY)-pushHeading);
+                pushHeading+=Clamp(turn*(1-Math.Exp(-elapsed*22)),-14*elapsed,14*elapsed);
             }
-            else if(action==Pose.Tap && dropped)
-            {
-                double t=Clamp((now-actionStart)/530.0,0,1);
-                double back=Ease((t-.23)/.63);
-                double fall=ScaleSize*.26*Math.Pow(Math.Min(1,t/.31),2);
-                goalX=Limit(goalX*back+releasePoint.X*(1-back),area.Left+radius,area.Right-radius);
-                goalY=Limit(goalY*back+(releasePoint.Y+fall)*(1-back),area.Top+radius,area.Bottom-radius);
-                SpringStep(ref DragAngle,ref swingV,0,dt,16,.57);
-                SpringStep(ref DragStretch,ref dragStretchV,0,dt,21,.52);
-            }
+            PushForce=Ease(speed/(740*dpi));
+            double distance=ScaleSize*.59;
+            double lead=Math.Min(.013, distance*.62/Math.Max(1,speed));
+            goalX=Limit(p.X-Math.Sin(pushHeading)*distance+handX*lead,area.Left+radius,area.Right-radius);
+            goalY=Limit(p.Y-Math.Cos(pushHeading)*distance+handY*lead,area.Top+radius,area.Bottom-radius);
         }
 
         private int barTop;
@@ -641,11 +606,14 @@ namespace DittoDesktop
                 if (action!=Pose.Drag && Distance(p,press)>7*dpi) Play(Pose.Drag,now,0);
                 else if(action==Pose.Idle && now-pressedAt>=435) Play(Pose.Hold,now,0);
             }
-            if(action==Pose.Drag || (action==Pose.Tap && dropped))
+            if(reset || (action!=Pose.Idle && action!=Pose.Drag)) Push=0;
+            if(action==Pose.Drag)
             {
-                Swing(p,area,radius,dpi,dt,now,ref goalX,ref goalY);
-                freq=action==Pose.Drag ? 94 : 46;
+                Push=Math.Min(1,Push+dt/.14);
+                PushTarget(p,area,radius,dpi,dt,ref goalX,ref goalY);
+                freq=94;
             }
+            else Push=Math.Max(0,Push-dt/.21);
             // A short elastic stop, with stronger damping for long jumps and drags.
             double gap = Math.Sqrt((x-goalX)*(x-goalX)+(y-goalY)*(y-goalY))/dpi;
             double damping = Down ? .98 : .62 + .36*Ease((gap-75)/145);
@@ -685,7 +653,7 @@ namespace DittoDesktop
                 barTop=workArea.Value.Bottom;
                 double range=Math.Max(ScaleSize,options.FollowDistance*dpi);
                 double target=Ease(1+(p.Y-barTop+4*dpi)/range);
-                if(action==Pose.Drag || dropped && action==Pose.Tap) target=0;
+                if(action==Pose.Drag) target=0;
                 if(reset) dock=target;
                 else dock+=(target-dock)*(1-Math.Exp(-dt*22));
                 if(dock<.001) dock=0;

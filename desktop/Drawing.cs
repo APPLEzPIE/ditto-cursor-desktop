@@ -186,7 +186,7 @@ namespace DittoDesktop
                     return;
                 }
                 lastRest=tick;
-                int side3D=(int)Math.Ceiling(m.ScaleSize*(m.Animation==Pose.Drag?5.2:2.5));
+                int side3D=(int)Math.Ceiling(m.ScaleSize*2.5);
                 Graphics page=pet.Begin(side3D);
                 page.TranslateTransform(side3D/2,side3D/2);
                 character.Sticker=prefs.Style==2;
@@ -194,7 +194,7 @@ namespace DittoDesktop
                 pet.Present(DisplayPoint(m),Math.Max(1,(int)Math.Round(prefs.Opacity*m.Clearance)));
                 return;
             }
-            bool drag = m.Animation == Pose.Drag;
+            bool drag = m.Animation == Pose.Drag || m.Push>0;
             bool spin = m.Animation == Pose.Spin;
             bool copy = m.Animation == Pose.Copy;
             int form=m.RenderForm;
@@ -212,7 +212,7 @@ namespace DittoDesktop
             if (gesture) angle = 2;
             if (bipedNap) angle = 3;
             if (proceduralStep) angle = 4;
-            if (!proceduralStep && !drag && !m.Dropping && !spin && !copy && !gesture && lastTile == tile && size == lastSize && opacity == lastAlpha && angle == lastAngle && pet.Visible)
+            if (!proceduralStep && !drag && !spin && !copy && !gesture && lastTile == tile && size == lastSize && opacity == lastAlpha && angle == lastAngle && pet.Visible)
             {
                 pet.Move(DisplayPoint(m));
                 return;
@@ -236,7 +236,7 @@ namespace DittoDesktop
                 g.ScaleTransform(1,(float)(1-.13*m.Tuck));
             }
             int half = (int)Math.Round(32 * scale);
-            if (copy || drag || m.Dropping || bipedNap || proceduralStep)
+            if (copy || drag || bipedNap || proceduralStep)
             {
                 // Quantize the procedural animation to the sprite grid.
                 using(Graphics pixel=Graphics.FromImage(pixelRoll))

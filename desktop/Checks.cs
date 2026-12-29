@@ -579,68 +579,41 @@ namespace DittoDesktop
                     edgeDrag.Tick(new Point(500+t/2,718),screen,1,t);
                     if(edgeDrag.Center.Y>690 || edgeDrag.Center.Y<0) throw new InvalidOperationException("drag clipping");
                 }
-                Check(edgeDrag.Center.X>900 && edgeDrag.Center.Y<=690,"drag slides along bottom without switching sides");
-                foreach(int stepMs in new[]{8,16,32})
+                Check(edgeDrag.Center.X<890 && edgeDrag.Center.Y<=690,"push along bottom edge");
+                foreach(int msStep in new[]{8,16,32})
+                foreach(Point dir in new[]{new Point(1,0),new Point(-1,0),new Point(0,1),new Point(0,-1)})
                 {
-                    foreach(int direction in new[]{1,-1})
+                    Motion push=new Motion(new Options());
+                    push.Tick(pt,screen,1,0);
+                    push.Input(1,0,pt,1,1);
+                    Point target=pt;
+                    for(int t=msStep;t<=640;t+=msStep)
                     {
-                        Motion loop=new Motion(new Options());
-                        Point start=new Point(690,360);
-                        loop.Tick(start,screen,1,0);
-                        loop.Input(1,0,start,1,1);
-                        double total=0,peakStretch=0;
-                        for(int t=stepMs;t<=1600;t+=stepMs)
-                        {
-                            double theta=direction*2*Math.PI*t/600;
-                            Point pos=new Point(600+(int)(90*Math.Cos(theta)),360+(int)(90*Math.Sin(theta)));
-                            double lastAngle=loop.DragAngle;
-                            loop.Tick(pos,screen,1,t);
-                            double change=loop.DragAngle-lastAngle;
-                            total+=Math.Atan2(Math.Sin(change),Math.Cos(change));
-                            peakStretch=Math.Max(peakStretch,loop.DragStretch);
-                        }
-                        Check(total*direction>Math.PI*3.5 && peakStretch>.32,"two-way orbit and stretch at "+stepMs+" ms");
-                        for(int t=1600+stepMs;t<3000;t+=stepMs) loop.Tick(pt,screen,1,t);
-                        Check(Math.Abs(loop.DragAngle)<.05 && Math.Abs(loop.DragStretch)<.03,"orbit settles upright");
+                        target=new Point(pt.X+dir.X*t/3,pt.Y+dir.Y*t/3);
+                        push.Tick(target,screen,1,t);
+                        if(t==msStep && msStep==8) Check(push.Animation!=Pose.Drag,"tiny motion is not a drag");
                     }
-                }
-                Motion whip=new Motion(new Options());
-                whip.Tick(pt,screen,1,0);
-                whip.Input(1,0,pt,1,1);
-                double gentle=0, hard=0, rotation=0;
-                for(int t=10;t<=1100;t+=10)
-                {
-                    int offset=t<=400 ? t/5 : t<=550 ? 80+2*(t-400) : 380-2*Math.Min(150,t-550);
-                    double priorAngle=whip.DragAngle;
-                    whip.Tick(new Point(pt.X+offset,pt.Y),screen,1,t);
-                    if(t<=400) gentle=Math.Max(gentle,whip.DragStretch);
-                    if(t>=500) hard=Math.Max(hard,whip.DragStretch);
-                    if(t>550)
+                    double behind=(target.X-push.Center.X)*dir.X+(target.Y-push.Center.Y)*dir.Y;
+                    Check(behind>13 && behind<33 && push.Walk>.8 && push.Run<.1,"push from behind "+dir+" "+msStep);
+                    for(int t=640+msStep;t<=1280;t+=msStep) push.Tick(target,screen,1,t);
+                    Check(push.Push>.99 && push.PushForce<.01,"hands stay braced when still");
+                    Point parked=push.Center;
+                    Check(push.Animation==Pose.Drag && push.Walk<.03 && Math.Sin(push.Yaw)*dir.X+Math.Cos(push.Yaw)*dir.Y>.94,"brace during drag pause");
+                    for(int t=msStep;t<=640;t+=msStep)
                     {
-                        double delta=whip.DragAngle-priorAngle;
-                        rotation+=Math.Atan2(Math.Sin(delta),Math.Cos(delta));
+                        Point reverse=new Point(target.X-dir.X*t/3,target.Y-dir.Y*t/3);
+                        push.Tick(reverse,screen,1,1280+t);
+                        if(Math.Abs(push.Center.X-parked.X)+Math.Abs(push.Center.Y-parked.Y)>msStep*2+5)
+                            throw new InvalidOperationException("jump during push reversal");
+                        parked=push.Center;
                     }
+                    Check((parked.X-pt.X)*dir.X+(parked.Y-pt.Y)*dir.Y>12,"push switches sides");
+                    push.Input(2,0,pt,1921,1);
+                    for(int t=1920+msStep;t<=3400;t+=msStep) push.Tick(pt,screen,1,t);
+                    Check(push.Animation==Pose.Idle && push.Walk<.02 && push.Push==0,"rest after push");
                 }
-                Check(hard>.48 && hard>gentle*2,"strong pull stretches farther than gentle pull");
-                Check(Math.Abs(rotation)>2*Math.PI,"hard reversal completes a full turn");
-                Motion pendant=new Motion(new Options());
-                pendant.Tick(pt,screen,1,0);
-                pendant.Input(1,0,pt,10,1);
-                pendant.Tick(new Point(pt.X+4,pt.Y),screen,1,20);
-                Check(pendant.Animation!=Pose.Drag,"tiny click motion is not a drag");
-                for(int t=40;t<=460;t+=20) pendant.Tick(end,screen,1,t);
-                Check(pendant.Center.Y>end.Y+25 && Math.Abs(pendant.Center.X-end.X)<14,"hang under pointer at rest");
-                for(int t=480;t<=1600;t+=20) pendant.Tick(end,screen,1,t);
-                Check(Math.Abs(pendant.DragAngle)<.04 && pendant.Walk<.01,"swing settles when held");
-                for(int t=1620;t<=1740;t+=20) pendant.Tick(new Point(end.X+(t-1600)/2,end.Y),screen,1,t);
-                Check(pendant.DragAngle>.16 && pendant.DragAngle<1.1,"body lags behind a rightward pull");
-                for(int t=1760;t<=1920;t+=20) pendant.Tick(new Point(end.X+70-(t-1740),end.Y),screen,1,t);
-                Check(pendant.DragAngle<-.16,"pendulum swings through reversal");
-                pendant.Input(2,0,pt,1930,1);
-                for(int t=1940;t<=2850;t+=10) pendant.Tick(pt,screen,1,t);
-                Check(!pendant.Down && pendant.Animation==Pose.Idle && Math.Abs(pendant.Center.Y-pt.Y)<30,"release returns to trail");
                 m.Input(2, 0, end, 3140, 1); m.Tick(end, screen, 1, 3150);
-                Check(!m.Down && m.Animation == Pose.Tap, "elastic release");
+                Check(!m.Down && m.Animation!=Pose.Tap, "release drag without jumping");
                 m.Input(0x400, 120, pt, 4000, 1); m.Tick(pt, screen, 1, 4100);
                 Check(m.Backward && m.Animation == Pose.Spin, "scroll up");
                 m.Input(0x400, -120, pt, 4500, 1); m.Tick(pt, screen, 1, 4570);
