@@ -37,6 +37,21 @@ namespace DittoDesktop
                 g.DrawPolygon(pen,points);g.FillPolygon(b,points);
             }
         }
+        private void SweatDrop(Graphics g,double amount)
+        {
+            float x=-pawSide*16, y=(float)(-20+5*amount);
+            using(var drop=new GraphicsPath())
+            using(var fill=new SolidBrush(Color.FromArgb((int)(amount*245),74,183,246)))
+            using(var rim=new Pen(Color.FromArgb((int)(amount*255),255,255,255),1.1f))
+            {
+                drop.AddBezier(x,y-4,x-1,y-2,x-3,y,x-3,y+1);
+                drop.AddBezier(x-3,y+1,x-3,y+5,x+3,y+5,x+3,y+1);
+                drop.AddBezier(x+3,y+1,x+3,y,x+1,y-2,x,y-4);
+                g.FillPath(fill,drop);
+                g.DrawPath(rim,drop);
+            }
+        }
+
         private void Accents(Graphics g,bool effects,double bubble,double melt)
         {
             if(pose==Pose.Bubble&&bubble>.025)

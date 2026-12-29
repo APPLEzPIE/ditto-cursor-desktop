@@ -235,6 +235,26 @@ namespace DittoDesktop
                 using(var page=Graphics.FromImage(image))
                 {
                     page.TranslateTransform(64,64);
+                    for(int species=0;species<Options.Forms.Length;species++)
+                    {
+                        foreach(bool farAway in new[]{false,true})
+                        {
+                            var attempt=new Motion(new Options{FormIndex=species,FollowDistance=50});
+                            attempt.Tick(dot,screen,1,0);
+                            Point seat=attempt.Center;
+                            Point target=new Point(seat.X+(farAway ? 48 : 18),seat.Y);
+                            double reaction=0;
+                            for(int t=32;t<1100;t+=32)
+                            {
+                                attempt.Tick(target,screen,1,t);
+                                if(t<=416) gaitRig.Draw(page,attempt,36,false);
+                                reaction=Math.Max(reaction,attempt.Miss);
+                            }
+                            if(attempt.Center!=seat || attempt.Miss>.01 || (reaction>.9)!=farAway)
+                                throw new InvalidOperationException("miss response "+species+" far="+farAway+" peak="+reaction);
+                        }
+                        Check(true,"high five distinguishes hit and miss, form "+species);
+                    }
                     // Changing only the target height must move the actual paw or tongue.
                     for(int species=0;species<Options.Forms.Length;species++)
                     {
@@ -408,7 +428,15 @@ namespace DittoDesktop
                 Point palm=tapToy.Center;
                 for(int t=16;t<=960;t+=16)
                     tapToy.Tick(new Point(palm.X+(t<688 ? -24 : 24),palm.Y-5),screen,1,t);
-                Check(tapToy.Swat>.8 && tapToy.PawSide==1 && tapToy.Center==palm,"second paw for quick high five");
+                Check(tapToy.Swat<.01 && tapToy.PawSide==-1 && tapToy.Center==palm,"high five cooldown on reversal");
+                for(int t=976;t<=2720;t+=16)
+                    tapToy.Tick(new Point(palm.X+(t<2432 ? 24 : 19),palm.Y+(t<2432 ? -5 : 14)),screen,1,t);
+                Check(tapToy.Swat>.8 && tapToy.PawSide==1,"fresh movement after cooldown");
+                for(int t=2736;t<=5600;t+=16)
+                {
+                    tapToy.Tick(new Point(palm.X+19,palm.Y+14),screen,1,t);
+                    if(t>3300 && tapToy.Swat>.01) throw new InvalidOperationException("stationary high five repeated");
+                }
                 var tease=new Motion(new Options {FollowDistance=36});
                 for(int t=0;t<=800;t+=16) tease.Tick(dot,screen,1,t);
                 Point closeDot=new Point(dot.X+21,dot.Y-7);

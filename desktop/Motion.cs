@@ -284,7 +284,20 @@ namespace DittoDesktop
         private Point watchSeat, watchStart, watchOrigin;
         private double interest;
         private int watchDistance;
-        private long swatAt=-2000;
+        private long swatAt=-2000, nextSwat;
+        private bool touched;
+        internal double Miss;
+
+        // The renderer knows where the posed paw actually landed, including
+        // perspective, body lean and the different lengths of each limb.
+        internal bool TouchesPointer(double x,double y)
+        {
+            double dx=x-(prev.X-Center.X)*36.0/ScaleSize;
+            double dy=y-(prev.Y-Center.Y)*36.0/ScaleSize;
+            bool near=dx*dx+dy*dy<=36;
+            if(near && Swat>.84 && Miss==0) touched=true;
+            return near;
+        }
         internal double Swat, Prepare, LookX, LookY, ReachX, ReachY;
         private long wakeAt=-2000;
         internal double Wake;
@@ -297,6 +310,8 @@ namespace DittoDesktop
             double release=action==Pose.Idle && !Down && !reset ? Math.Exp(-.021*Math.Max(0,now-lastTick)) : 0;
             Prepare*=release;
             Swat*=release;
+            Miss*=release;
+            if(reset) nextSwat=now;
             if(reset || watchDistance!=options.FollowDistance || action==Pose.Drag || Dropping)
             {
                 watching=false;
@@ -348,10 +363,12 @@ namespace DittoDesktop
                 {
                     // A sensor wobble should not cause a full glance or a paw strike.
                     interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-2.5)/11));
-                    if(!returning && action==Pose.Idle && !Down && p!=prev && now-swatAt>650 && now-wakeAt>450 &&
+                    if(!returning && action==Pose.Idle && !Down && p!=prev && now>=nextSwat && now-wakeAt>450 &&
                         Distance(p,watchStart)>Math.Max(9,watchDistance*.39)*dpi)
                     {
                         swatAt=now;
+                        nextSwat=now+2400;
+                        touched=false;
                         PawSide=p.X>=watchSeat.X ? 1 : -1;
                         watchStart=p;
                         ReachX=(p.X-watchSeat.X)*36.0/ScaleSize;
@@ -369,7 +386,9 @@ namespace DittoDesktop
                             if(t<.065 && Math.Abs(ReachX)>4) PawSide=ReachX>=0 ? 1 : -1;
                         }
                         Prepare=Ease(t/.145)*(1-Ease((t-.145)/.14))+.27*Ease((t-.34)/.095)*(1-Ease((t-.435)/.16));
-                        Swat=Ease((t-.125)/.145)*(1-Ease((t-.315)/.23));
+                        // Pause at full extension on a miss, then let the paw drop.
+                        Miss=touched ? 0 : Ease((t-.33)/.16)*(1-Ease((t-.65)/.31));
+                        Swat=Ease((t-.125)/.145)*(1-Ease((t-(touched ? .315 : .42))/.23));
                     }
                     if(now-lastMove>1450 && p==prev)
                     {

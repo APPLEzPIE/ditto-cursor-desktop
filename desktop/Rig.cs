@@ -82,7 +82,7 @@ namespace DittoDesktop
             // A dot crossing the face mid-swing must not pull the arm through the body.
             double aimX=id==10 ? swatX : pawSide*Math.Max(5,pawSide*swatX);
             double dx=aimX-tip.X, dy=swatY-tip.Y;
-            double reach=swat*Math.Min(1,limit/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
+            double reach=swat*Math.Min(1,.74*limit/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
             // Undo the pose scale as well as rotation, including squash on impact.
             x+=reach*(dx*ox.X+dy*ox.Y)/(widen*widen);
             y+=reach*(dx*oy.X+dy*oy.Y)/(stretch*stretch);
@@ -360,6 +360,17 @@ namespace DittoDesktop
             pawSide=m.PawSide;
             swatX=m.ReachX;
             swatY=m.ReachY;
+            if(moving && m.Miss>0)
+            {
+                // One last effort, then a puzzled head tilt. Feet stay put.
+                double effort=swat*m.Miss;
+                roll+=pawSide*(.16*effort-.17*m.Miss*(1-swat));
+                pitch+=.11*m.Miss;
+                headAngle+=pawSide*.25*m.Miss;
+                wink=Math.Max(wink,.86*effort);
+                squash-=.09*effort;
+                gaze-=.14*m.Miss;
+            }
             if(moving && swat>0)
             {
                 yaw*=1-.48*swat;
@@ -520,7 +531,8 @@ namespace DittoDesktop
             }
             g.DrawImage(image,new Rectangle(-44,-44,88,88),0,0,image.Width,image.Height,GraphicsUnit.Pixel);
             Accents(g,effects,bubble,melt);
-            if(effects && swat>.84 && Math.Abs(contact.X-swatX)+Math.Abs(contact.Y-swatY)<9)
+            if(effects && m.Miss>.02) SweatDrop(g,m.Miss);
+            if(swat>.84 && m.Miss==0 && m.TouchesPointer(contact.X,contact.Y) && effects)
             {
                 double flash=Ease((swat-.84)/.16);
                 Star(g,contact.X+3*pawSide,contact.Y-4,3.2*flash,Color.Gold);
