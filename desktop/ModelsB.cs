@@ -59,7 +59,7 @@ namespace DittoDesktop
                 double x = s * ((front ? 8.45 : 9.85) + .25 * up + Lift * 1.4);
                 double z = (front ? 7.0 : -7.3) + reach + (front ? 4.8 : -2.3) * Lift;
                 double y = 2.35 - rise + up + Lift * (front ? 4.2 : 1.4);
-                if(front && (push>0 || s==pawSide)) Reach(ref x,ref y,ref z,18);
+                if(front && s==pawSide) Reach(ref x,ref y,ref z,18);
                 Limb(mint, s * (front ? 7.7 : 8.75), 7.35 + load, front ? 4 : -6.35,
                     front ? 3.85 : 4.1, x, y, z, 2.32, 1.35);
                 Ball(mint, x, y, z, 3.45, 2.38, 3.5, 1.6);
@@ -161,7 +161,7 @@ namespace DittoDesktop
                 handY+=12.4*prone;
                 handZ+=4.2*prone;
                 PlacePaw(s,false,2.1,ref handX,ref handY,ref handZ);
-                if(push>0 || s==pawSide) Reach(ref handX,ref handY,ref handZ,12);
+                if(s==pawSide) Reach(ref handX,ref handY,ref handZ,12);
                 Limb(skin, s * 5.7, chest + 4+3*gallop, .18, 2.79, handX, handY, handZ, 2.11, 1.1);
                 if(gallop>.45) Ball(skin,handX,handY,handZ,2.6*gallop,3.25*gallop,2.15*gallop);
                 for (int k = -1; k <= 1; k++)
@@ -264,7 +264,7 @@ namespace DittoDesktop
                 hy+=11*prone;
                 hz+=2.2*prone;
                 PlacePaw(s,false,3,ref hx,ref hy,ref hz);
-                if(push>0 || s==pawSide) Reach(ref hx,ref hy,ref hz,11);
+                if(s==pawSide) Reach(ref hx,ref hy,ref hz,11);
                 Limb(water, rock + s * 7.45, chest + 4.8+2.1*gallop, 2.66, 2.92, hx, hy, hz, 2.98, 1);
                 for (int k = -1; k <= 1; k++)
                 {

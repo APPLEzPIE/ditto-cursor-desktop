@@ -126,7 +126,7 @@ namespace DittoDesktop
                 mx-=s*3.4*sideRest;
                 my-=(6.8+1.8*s)*sideRest;
                 mz+=1.6*sideRest;
-                if(push>0 || s==pawSide) Reach(ref mx,ref my,ref mz,11);
+                if(s==pawSide) Reach(ref mx,ref my,ref mz,11);
                 Limb(grape, 9.6 * s, y + .4, 1, 3.85,
                     mx - .55 * s, my + 1.08 - reach * 2, mz - .9, 2.75, 1.42);
                 Ball(grape, mx, my, mz, 2.8, 2.75, 2.62);
@@ -202,7 +202,7 @@ namespace DittoDesktop
                 mx+=s*5.2*supine;
                 my-=1.8*supine;
                 mz+=(-15+.45*breath)*supine;
-                if(push>0 || s==pawSide) Reach(ref mx,ref my,ref mz,10);
+                if(s==pawSide) Reach(ref mx,ref my,ref mz,10);
                 Limb(blue, shift + s * 10.85, shoulder - 3, -.15, 4.64, mx, my, mz, 3.88, 1.57);
                 for (int j = -1; j <= 1; j++)
                     Limb(bone, mx + s * (1.2 + 1.65 * j), my + (2.62 - j) * (1 - 2 * stand), mz + .2, .78,
@@ -302,7 +302,7 @@ namespace DittoDesktop
                 double ax = s * (3.29 + Lift * 3.38 + Walk * .89);
                 double ay = 1.74 - rise + up * up * Walk * (3.35 + .55 * Run) + Lift * 7.1;
                 double az = 5.56 + chest + drive * stride + Lift * 5.73+5*Curl;
-                if(push>0 || s==pawSide) Reach(ref ax,ref ay,ref az,19);
+                if(s==pawSide) Reach(ref ax,ref ay,ref az,19);
                 Limb(coat, s*4.1,10.61,3.9+chest,3.14, ax,ay+.29,az,2.05, .88);
                 Ball(coat, ax,ay,az+1,2.75,1.68,3.13);
                 CMoonLegMark(s, ax, ay, az, chest);

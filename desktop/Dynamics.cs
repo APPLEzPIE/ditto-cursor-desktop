@@ -95,7 +95,7 @@ namespace DittoDesktop
             double speed=Math.Sqrt(inputX*inputX+inputY*inputY);
             double distance = Math.Sqrt((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y))/dpi;
             double activity = returning ? 1 : 1 - Ease((now-lastMove-80)/225.0);
-            bool locomotion = action == Pose.Idle || action==Pose.Drag;
+            bool locomotion = action == Pose.Idle;
             if (speed>18 && (activity>0 || speed>150))
             {
                 // In screen space, up means away from us. Unwrap before filtering across ±pi.
@@ -123,7 +123,7 @@ namespace DittoDesktop
             else FootPlant=Math.Max(FootPlant,Ease((now-lastStride-35)/205.0));
             double stride=Walk*(1-FootPlant);
             // Give the forepaws time to plant before the first bound.
-            double runTarget=action==Pose.Drag ? 0 : CanGallop ? Ease((pace-155)/225) : Ease((pace-160)/320);
+            double runTarget=CanGallop ? Ease((pace-155)/225) : Ease((pace-160)/320);
             SpringStep(ref Run,ref runV,locomotion?runTarget*(1-chase):0,dt,returning ? 24 : CanGallop ? 13 : 18,CanGallop ? .94 : .85);
             double rate=.80+3.65*(1-Math.Exp(-pace/(335*Math.Sqrt(options.Size/36.0))));
             Beat = (Beat + dt * 2*Math.PI*rate*Ease(Walk/.48)*Ease(pace/24)) % (2*Math.PI);
@@ -162,11 +162,6 @@ namespace DittoDesktop
             if (Math.Abs(headDelta)>2.65 && headDelta*delta<0) headDelta += 2*Math.PI*Math.Sign(delta);
             SpringStep(ref HeadYaw,ref headV,HeadYaw+headDelta,dt,active?26:13,.79);
             SpringStep(ref Yaw,ref yawV,Yaw+delta,dt,active?(action==Pose.Spin?17:16):10,action==Pose.Spin?.77:.86);
-            if(action==Pose.Drag)
-            {
-                Yaw=HeadYaw=heading=pushHeading;
-                yawV=headV=0;
-            }
             Yaw=Angle(Yaw);
             HeadYaw=Yaw+Clamp(Angle(HeadYaw-Yaw),-.66,.66);
             SpringStep(ref Turn,ref turnV,Clamp(yawV*.075,-1,1),dt,22,.62);
@@ -189,7 +184,7 @@ namespace DittoDesktop
             }
             else TailSide=TailUp=tailSideV=tailUpV=0;
             double stress = (stride*.30+Run*.18)*bounce + launch*1.03*(1-chase);
-            if (action==Pose.Tap) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
+            if (action==Pose.Tap && !dropped) stress += Phase<.13 ? -.9 : Phase<.42 ? 1 : Phase<.73 ? .1 : Phase<.86 ? -1 : .22;
             if (action==Pose.Hold) stress=-.8;
             SpringStep(ref Spring,ref springV,stress,dt,28,.48);
             double elevation = stride*Math.Sin(Beat*2) + Spring*.62;
