@@ -75,11 +75,13 @@ namespace DittoDesktop
         {
             if(push>0)
             {
-                // Brace both palms at the same height while the hind feet step.
-                double span=id==10 ? 0 : Math.Sign(x)*(id==8 ? 7 : 5.1);
+                // Keep both paws low as the shoulders dip over them.
+                double span=id==10 ? 0 : Math.Sign(x)*(id==8 ? 7 : 4);
                 x+=(span-x)*push;
-                y+=(13.4-rise-bob+18*Math.Tan(pitch)-y)*push;
-                z+=(18.5-z)*push;
+                const double gripZ=21;
+                double pad=15-rise+(gripZ*Math.Sqrt(widen)*Math.Sin(pitch)-10.5-bob)/(stretch*Math.Cos(pitch));
+                y+=(pad-y)*push;
+                z+=(gripZ-z)*push;
                 return;
             }
             if(prepare+swat<=0) return;
@@ -257,6 +259,7 @@ namespace DittoDesktop
             anchor+=prone*(id==1 ? 4 : 2.8)+supine*4.25-sideRest*.4;
             // As the legs fold, transfer weight onto the forearms before the chin lands.
             anchor+=gallop*(1.5+.7*strideFlex)+3.5*prone*(1-prone)+5*sideRest*(1-sideRest);
+            anchor+=push*(id==2 || id==5 || id==9 ? 3.1 : 1.7);
             root=new Vec(dx,anchor,0)-baseY*(15-rise);
             Body();
             if(id==0) Ditto();
@@ -410,13 +413,14 @@ namespace DittoDesktop
             }
             if(push>0)
             {
-                double effort=push*(.55+.45*m.PushForce);
-                pitch+=(.32-pitch)*effort;
-                headAngle+=(-.33*Math.Sin(yaw)-headAngle)*push;
-                gaze-=.16*effort;
-                roll*=1-.7*push;
-                squash-=.07*effort;
-                bob*=1-.85*push;
+                double effort=.84+.16*m.PushForce;
+                double bow=(fox || id==2 ? .32 : id==0 || id==10 ? .24 : .64)*effort;
+                pitch+=(bow-pitch)*push;
+                headAngle+=(-.24*Math.Sin(yaw)-headAngle)*push;
+                gaze+=(-.55*bow-gaze)*push;
+                roll*=1-.78*push;
+                squash+=(-.14*effort-squash)*push;
+                bob*=1-.75*push;
             }
             else if (pose==Pose.Tap)
             {

@@ -493,8 +493,7 @@ namespace DittoDesktop
             return new Point(Limit(tx,area.Left+radius,area.Right-radius),Limit(ty,area.Top+radius,area.Bottom-radius));
         }
 
-        // Keep the cursor just ahead of the hands. Rotate around it on a
-        // reversal, and keep the last direction when the pointer stops.
+        // Short movements turn less. Project the grip onto the same floor as the rig.
         private void PushTarget(Point p, Rectangle area,int radius,double dpi,double dt,
             ref int goalX,ref int goalY)
         {
@@ -503,16 +502,18 @@ namespace DittoDesktop
             handX+=((p.X-prev.X)/elapsed-handX)*filter;
             handY+=((p.Y-prev.Y)/elapsed-handY)*filter;
             double speed=Math.Sqrt(handX*handX+handY*handY);
-            if(speed>10*dpi)
+            double ground=ScaleSize*.34;
+            if(speed>15*dpi)
             {
                 double turn=Angle(Math.Atan2(handX,handY)-pushHeading);
-                pushHeading+=Clamp(turn*(1-Math.Exp(-elapsed*22)),-14*elapsed,14*elapsed);
+                double amount=1-Math.Exp(-elapsed*Math.Min(20,speed/(.57*ScaleSize)));
+                pushHeading+=Clamp(turn*amount,-12*elapsed,12*elapsed);
             }
             PushForce=Ease(speed/(740*dpi));
-            double distance=ScaleSize*.59;
+            double distance=ScaleSize*.62;
             double lead=Math.Min(.013, distance*.62/Math.Max(1,speed));
             goalX=Limit(p.X-Math.Sin(pushHeading)*distance+handX*lead,area.Left+radius,area.Right-radius);
-            goalY=Limit(p.Y-Math.Cos(pushHeading)*distance+handY*lead,area.Top+radius,area.Bottom-radius);
+            goalY=Limit(p.Y-ground-Math.Cos(pushHeading)*distance*.20+handY*lead,area.Top+radius,area.Bottom-radius);
         }
 
         private int barTop;
@@ -609,7 +610,7 @@ namespace DittoDesktop
             if(reset || (action!=Pose.Idle && action!=Pose.Drag)) Push=0;
             if(action==Pose.Drag)
             {
-                Push=Math.Min(1,Push+dt/.14);
+                Push=Math.Min(1,Push+dt/.24);
                 PushTarget(p,area,radius,dpi,dt,ref goalX,ref goalY);
                 freq=94;
             }

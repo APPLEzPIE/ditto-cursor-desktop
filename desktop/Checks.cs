@@ -593,8 +593,10 @@ namespace DittoDesktop
                         push.Tick(target,screen,1,t);
                         if(t==msStep && msStep==8) Check(push.Animation!=Pose.Drag,"tiny motion is not a drag");
                     }
-                    double behind=(target.X-push.Center.X)*dir.X+(target.Y-push.Center.Y)*dir.Y;
-                    Check(behind>13 && behind<33 && push.Walk>.8 && push.Run<.1,"push from behind "+dir+" "+msStep);
+                    double behind=(target.X-push.Center.X)*dir.X+(target.Y-push.Center.Y-push.ScaleSize*.34)*dir.Y;
+                    if(dir.X!=0) Check(target.Y-push.Center.Y>=9 && target.Y-push.Center.Y<=15,"low grip below shoulder line");
+                    double expected=push.ScaleSize*.62*(dir.X==0 ? .20 : 1);
+                    Check(Math.Abs(behind-expected)<6 && push.Walk>.8 && push.Run<.1,"push from behind "+dir+" "+msStep);
                     for(int t=640+msStep;t<=1280;t+=msStep) push.Tick(target,screen,1,t);
                     Check(push.Push>.99 && push.PushForce<.01,"hands stay braced when still");
                     Point parked=push.Center;
@@ -607,7 +609,7 @@ namespace DittoDesktop
                             throw new InvalidOperationException("jump during push reversal");
                         parked=push.Center;
                     }
-                    Check((parked.X-pt.X)*dir.X+(parked.Y-pt.Y)*dir.Y>12,"push switches sides");
+                    Check(Math.Abs((parked.X-pt.X)*dir.X+(parked.Y-pt.Y+push.ScaleSize*.34)*dir.Y-expected)<4 && Math.Sin(push.Yaw)*dir.X+Math.Cos(push.Yaw)*dir.Y<-.94,"push switches sides");
                     push.Input(2,0,pt,1921,1);
                     for(int t=1920+msStep;t<=3400;t+=msStep) push.Tick(pt,screen,1,t);
                     Check(push.Animation==Pose.Idle && push.Walk<.02 && push.Push==0,"rest after push");
