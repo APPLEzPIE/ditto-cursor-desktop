@@ -75,12 +75,20 @@ namespace DittoDesktop
             if(prepare+swat<=0) return;
             bool forepaw=id==2 || id==5 || id==9;
             // Raise the front paw clear of the chest before reaching out.
-            y+=4.4*prepare+4*swat*(1-swat)+(forepaw ? 4*swat : 0);
+            // The tongue winds up sideways, without the wrist's lifting motion.
+            if(id==10) y+=1.1*prepare;
+            else y+=4.4*prepare+4*swat*(1-swat)+(forepaw ? 4*swat : 0);
             x+=pawSide*1.4*prepare;
             z+=(forepaw ? 9 : 4)*swat+1.6*prepare;
             Vec tip=Project(x,y,z);
             // A dot crossing the face mid-swing must not pull the arm through the body.
             double aimX=id==10 ? swatX : pawSide*Math.Max(5,pawSide*swatX);
+            if(id==10)
+            {
+                // Sweep around the cheek when the dot is directly overhead.
+                double above=Ease((-swatY-2)/12)*(1-Ease(Math.Abs(swatX)/14));
+                aimX+=pawSide*above*(4+14*(1-swat));
+            }
             double dx=aimX-tip.X, dy=swatY-tip.Y;
             double reach=swat*Math.Min(1,.74*limit/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
             // Undo the pose scale as well as rotation, including squash on impact.

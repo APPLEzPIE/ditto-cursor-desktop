@@ -13,6 +13,11 @@ namespace DittoDesktop
         }
 
         // Short, airy steps; the crown floats up a fraction after the feet tuck.
+        private static Vec TonguePoint(Vec start,Vec span,Vec arc,double t)
+        {
+            return start+span*t+arc*(4*t*(1-t));
+        }
+
         // Two valves pivot at the back. The tongue trails the opening lid.
         private void Shellder()
         {
@@ -48,12 +53,30 @@ namespace DittoDesktop
             double y=9.4-length*(7.6+.68*Math.Sin(Time*3.1)+.8*hop);
             double z=12+length*6.2;
             Reach(ref x,ref y,ref z,30);
-            double midX=x*(.45+.32*swat), midY=(y+9.5)*.5-6*swat, midZ=(z+14)*.5+1;
-            double radius=3.3*length;
-            Limb(0xf28da6,0,9.5,12.6,radius,midX,midY,midZ,radius*1.12,.72);
-            Limb(0xfa9bb2,midX,midY,midZ,radius*1.12,x,y,z,radius*1.24,.8);
-            Ball(0xffa6ba,x,y,z,4.65*length,3.4*length,3.25*length,1);
-            Limb(0xc66082,0,9.6,12.6+radius,.3,midX,midY,midZ+radius*1.12,.16,.08);
+            // Bow perpendicular to the reach so even a short tongue cannot fold
+            // back on itself. Keep both endpoints fixed throughout the stroke.
+            Vec start=Project(0,9.5,12.6), span=Project(x,y,z)-start;
+            double bend=pawSide*swat*(.16+.15*Ease(-span.Y/16));
+            Vec arc=new Vec(-span.Y*bend,span.X*bend,1.1*length*shrink);
+            double width=length*shrink*(1-.18*swat);
+            Vec prev=start;
+            double radius=2.85*width;
+            for(int i=1;i<=10;i++)
+            {
+                double t=i*.1;
+                Vec next=TonguePoint(start,span,arc,t);
+                double r=width*(2.85+1.26*Ease(t));
+                volume.Tube(0xfa9bb2,prev,radius,next,r,.12*width);
+                prev=next;
+                radius=r;
+            }
+            // The crease follows the tongue near its root.
+            if(length>.7 && span.Z>0)
+            {
+                for(int i=1;i<4;i++)
+                    volume.Mark(0xd77191,TonguePoint(start,span,arc,.1*i),
+                        TonguePoint(start,span,arc,.1*(i+1)),(.38-.055*i)*width,1,4.2*width);
+            }
         }
 
         private void CGhost()
