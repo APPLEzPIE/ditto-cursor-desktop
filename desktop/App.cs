@@ -9,12 +9,13 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.1.6.0")]
+[assembly: AssemblyVersion("1.1.7.0")]
 
 namespace DittoDesktop
 {
     internal sealed class Options
     {
+        internal static readonly string[] Forms = { "百变怪", "皮卡丘", "妙蛙种子", "小火龙", "杰尼龟", "伊布", "胖丁", "耿鬼", "卡比兽", "月亮伊布", "大舌贝" };
         internal int FollowDistance = 25, DotSize = 9, Size = 36, Opacity = 100, Speed = 1, FormIndex;
         internal bool AutoCheck, Sound, Toys, HideInCapture, Effects = true, DoubleClick = true, Paused, HideCursor, ShowPin = true;
         internal int Style = 2;
@@ -38,7 +39,7 @@ namespace DittoDesktop
                         case "size": if (v == 26 || v == 36 || v == 48 || v == 64) Size = v; break;
                         case "opacity": if (v == 50 || v == 75 || v == 100) Opacity = v; break;
                         case "speed": if (v >= 0 && v < 3) Speed = v; break;
-                        case "form": if (v >= 0 && v < 10) FormIndex = v; break;
+                        case "form": if (v >= 0 && v < Forms.Length) FormIndex = v; break;
                         case "hideInCapture": HideInCapture = v == 1; break;
                         case "effects": Effects = v == 1; break;
                         case "autoCheck": AutoCheck = v == 1; break;
@@ -118,7 +119,6 @@ namespace DittoDesktop
         long nextCheck, nextScreenCheck, lastPress, lastSound;
         int previousButtons;
         bool suspended, soundWasOn, fullScreen;
-        readonly string[] names = { "百变怪", "皮卡丘", "妙蛙种子", "小火龙", "杰尼龟", "伊布", "胖丁", "耿鬼", "卡比兽", "月亮伊布" };
 
         internal Companion(EventWaitHandle show, EventWaitHandle quit, bool openPanel, bool dot)
         {
@@ -190,7 +190,7 @@ namespace DittoDesktop
 
         private void RefreshUi()
         {
-            tray.Text = "百变怪任务栏避让版 · " + (prefs.Paused ? "已暂停" : names[prefs.FormIndex]) + "\n单击打开设置，右键更多操作";
+            tray.Text = "百变怪任务栏避让版 · " + (prefs.Paused ? "已暂停" : Options.Forms[prefs.FormIndex]) + "\n单击打开设置，右键更多操作";
             pauseEntry.Text = prefs.Paused ? "恢复跟随" : "暂停跟随";
             soundEntry.Text = prefs.Sound ? "关闭音效" : "开启音效";
             cursorEntry.Text = prefs.HideCursor ? "显示系统光标   Ctrl+Alt+F8" : "切换黑点光标";

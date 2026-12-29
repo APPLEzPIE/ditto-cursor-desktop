@@ -10,9 +10,7 @@ namespace DittoDesktop
     internal sealed class PetPanel : Form
     {
         private const int PanelWidth = 410, PanelHeight = 744;
-        private static readonly string[] Names = {
-            "百变怪", "皮卡丘", "妙蛙种子", "小火龙", "杰尼龟", "伊布", "胖丁", "耿鬼", "卡比兽", "月亮伊布"
-        };
+        private static readonly string[] Names = Options.Forms;
         private static readonly Color Ink = Color.FromArgb(29, 28, 26);
         private static readonly Color Quiet = Color.FromArgb(90, 89, 85);
         private static readonly Color Paper = Color.FromArgb(237, 237, 234);
@@ -55,7 +53,7 @@ namespace DittoDesktop
             for (int n = 0; n < Names.Length; n++)
             {
                 int i = n;
-                Chip tile = Add(Kind.Form, Names[i], 18 + i % 5 * 76, 56 + i / 5 * 82, 70, 78,
+                Chip tile = Add(Kind.Form, Names[i], 18 + (i>=6 ? 31 : 0) + i % 6 * 63, 56 + i / 6 * 82, 59, 78,
                     () => options.FormIndex == i, () => choose(i));
                 tile.Species = i;
                 tile.MouseEnter += delegate
@@ -219,7 +217,7 @@ namespace DittoDesktop
             RefreshState();
             if (!Visible) Show();
             Activate();
-            Controls[Math.Max(0, Math.Min(9, options.FormIndex))].Select();
+            Controls[Math.Max(0, Math.Min(Names.Length-1, options.FormIndex))].Select();
         }
 
         private void PositionAtAnchor()
@@ -354,7 +352,7 @@ namespace DittoDesktop
         private void Sprite(Graphics g, int index, int cx, int cy, int side)
         {
             GraphicsState state = g.Save();
-            if (options.Sculpted)
+            if (options.Sculpted || index==10)
             {
                 sample.Sticker = options.Style == 2;
                 g.TranslateTransform(cx,cy);
@@ -474,10 +472,10 @@ namespace DittoDesktop
                     if (active || hover)
                     {
                         using (SolidBrush pool = new SolidBrush(active ? Gold : Color.FromArgb(217, 217, 212)))
-                            g.FillEllipse(pool,host.Box(7, 37, 56, 15));
+                            g.FillEllipse(pool,host.Box(4, 37, 51, 15));
                     }
                     host.Sprite(g, Species, w / 2, host.P(29) + offset - (hover ? host.P(2) : 0), host.P(80));
-                    Write(g, Text, active ? host.selectedFont : host.smallFont, host.Box(0, 53, 70, 21),
+                    Write(g, Text, active ? host.selectedFont : host.smallFont, host.Box(0, 53, 59, 21),
                         active || hover ? Ink : Quiet, true);
                 }
                 else

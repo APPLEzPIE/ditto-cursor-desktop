@@ -95,7 +95,7 @@ namespace DittoDesktop
         private int lastRest = -1;
         readonly SpriteLayer[] items = new SpriteLayer[4];
         readonly Point[] centers = new Point[4];
-        readonly int[][] costumes = { new[] { 6, 8 }, new[] { 1, 5 }, new[] { 2, 3, 7 }, new[] { 4, 9 } };
+        readonly int[][] costumes = { new[] { 6, 8 }, new[] { 1, 5 }, new[] { 2, 3, 7 }, new[] { 4, 9, 10 } };
         readonly int[] next = new int[4];
         readonly bool[] touching = new bool[4];
         readonly long[] recover = new long[4];
@@ -200,7 +200,7 @@ namespace DittoDesktop
             int form=m.RenderForm;
             bool bipedNap=(form==1 || form==3 || form==4 || form==6 || form==7 || form==8) &&
                 (m.Animation==Pose.Sleep || (m.Animation==Pose.Idle && m.Curl>.04));
-            bool proceduralStep=(m.CanGallop && m.Run>.02 || m.FootPlant>0 && m.Walk>.02) &&
+            bool proceduralStep=form==10 || m.Prepare+m.Swat>.001 || (m.CanGallop && m.Run>.02 || m.FootPlant>0 && m.Walk>.02) &&
                 (m.Animation==Pose.Left || m.Animation==Pose.Right || m.Animation==Pose.Idle);
             int row = 12 * m.RenderForm + (int)m.Animation;
             int tile = row * 24 + m.Frame;

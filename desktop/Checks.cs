@@ -48,11 +48,13 @@ namespace DittoDesktop
                 {
                     Check(!stored.HideInCapture,"pet is included in captures by default");
                     Check(!stored.AutoCheck,"no background network checks by default");
+                    stored.FormIndex=10;
                     stored.AutoCheck=true;
                     stored.HideInCapture=true;
                     stored.Save(settings);
                     Options loaded=new Options();
                     loaded.Load(settings);
+                    Check(loaded.FormIndex==10,"shell form survives restart");
                     Check(loaded.AutoCheck,"automatic update preference survives restart");
                     Check(loaded.HideInCapture,"restart restores capture exclusion");
                     Check(loaded.FollowDistance==50 && loaded.DotSize==14 && loaded.HideCursor && !loaded.ShowPin,"restart restores distance, dot, size and border");
@@ -233,6 +235,35 @@ namespace DittoDesktop
                 using(var page=Graphics.FromImage(image))
                 {
                     page.TranslateTransform(64,64);
+                    // Changing only the target height must move the actual paw or tongue.
+                    for(int species=0;species<Options.Forms.Length;species++)
+                    {
+                        var five=new Motion(new Options{FormIndex=species});
+                        five.Tick(dot,screen,1,0);
+                        five.Swat=1;
+                        foreach(int side in new[]{-1,1})
+                        {
+                            five.PawSide=side;
+                            five.ReachX=side*22;
+                            five.ReachY=-12;
+                            page.Clear(Color.Transparent);
+                            gaitRig.Draw(page,five,72,false);
+                            using(var firstPose=new Bitmap(image))
+                            {
+                                five.ReachY=6;
+                                page.Clear(Color.Transparent);
+                                gaitRig.Draw(page,five,72,false);
+                                int changed=0;
+                                for(int row=16;row<112;row++) for(int col=0;col<64;col++)
+                                {
+                                    int x=side<0 ? col : 64+col;
+                                    if(image.GetPixel(x,row).ToArgb()!=firstPose.GetPixel(x,row).ToArgb()) changed++;
+                                }
+                                if(changed<24) throw new InvalidOperationException("missing high five "+species+" side "+side);
+                            }
+                        }
+                        Check(true,"high five tracks either side, form "+species);
+                    }
                     // A planted stance must look the same whichever foot led the last step.
                     for(int species=0;species<=9;species++)
                     {
@@ -372,6 +403,12 @@ namespace DittoDesktop
                 for(int t=15120;t<=15600;t+=20) nap.Tick(new Point(dot.X+9,dot.Y),screen,1,t);
                 Check(nap.Curl<.02 && nap.Center==nest && nap.Swat==0,"awake without chasing a nearby dot");
 
+                var tapToy=new Motion(new Options{FollowDistance=36});
+                tapToy.Tick(dot,screen,1,0);
+                Point palm=tapToy.Center;
+                for(int t=16;t<=960;t+=16)
+                    tapToy.Tick(new Point(palm.X+(t<688 ? -24 : 24),palm.Y-5),screen,1,t);
+                Check(tapToy.Swat>.8 && tapToy.PawSide==1 && tapToy.Center==palm,"second paw for quick high five");
                 var tease=new Motion(new Options {FollowDistance=36});
                 for(int t=0;t<=800;t+=16) tease.Tick(dot,screen,1,t);
                 Point closeDot=new Point(dot.X+21,dot.Y-7);
@@ -768,6 +805,7 @@ namespace DittoDesktop
                     using (PetPanel panel = new PetPanel(prefs, assets.Previews, delegate {}, delegate(int i) {}, delegate {}, delegate {}))
                     {
                         panel.RefreshState();
+                        Check(panel.Controls[10].Text=="大舌贝" && panel.Controls[10].Bottom<225,"shell selector fits above settings");
                         Check(panel.Controls.Count >= 27, "settings and form buttons");
                         bool startupFound=false;
                         foreach(Control c in panel.Controls)
@@ -861,7 +899,7 @@ namespace DittoDesktop
                         Rectangle area = Screen.PrimaryScreen.Bounds;
                         Point center = new Point(area.Left+80,area.Top+90);
                         m.Reset(21000);
-                        for (int i=0; i<10; i++)
+                        for (int i=0; i<11; i++)
                         {
                             long time = 21000 + i*1400;
                             m.Choose(i,time);
@@ -877,7 +915,7 @@ namespace DittoDesktop
                         prefs.Style=0;
                         m.Tick(center,area,1,37100); art.Render(m); art.Hide();
                         Check(!prefs.Sculpted,"legacy pixel style");
-                        foreach(int species in new[]{1,3,4,6,7,8})
+                        foreach(int species in new[]{1,3,4,6,7,8,10})
                         {
                             prefs.FormIndex=species;
                             var small=new Motion(prefs);

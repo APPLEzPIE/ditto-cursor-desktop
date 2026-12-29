@@ -15,6 +15,7 @@ namespace DittoDesktop
         private double tailSide, tailUp;
         private double gallop, strideFlex, stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
+        private Vec contact;
         private double Time,Beat,Walk,Run,Lift,Curl,Spring,Flop,Turn;
         private double tuckHead, twitch, alert, prone, supine, sideRest;
         private double yaw, headAngle, pitch, roll, stretch, widen, squash, bob, jump, flatten;
@@ -72,15 +73,21 @@ namespace DittoDesktop
         private void Reach(ref double x,ref double y,ref double z,double limit)
         {
             if(prepare+swat<=0) return;
-            y+=4.4*prepare;
-            z+=3*swat+1.6*prepare;
+            bool forepaw=id==2 || id==5 || id==9;
+            // Raise the front paw clear of the chest before reaching out.
+            y+=4.4*prepare+4*swat*(1-swat)+(forepaw ? 4*swat : 0);
+            x+=pawSide*1.4*prepare;
+            z+=(forepaw ? 9 : 4)*swat+1.6*prepare;
             Vec tip=Project(x,y,z);
-            double dx=swatX-tip.X, dy=swatY-tip.Y;
+            // A dot crossing the face mid-swing must not pull the arm through the body.
+            double aimX=id==10 ? swatX : pawSide*Math.Max(5,pawSide*swatX);
+            double dx=aimX-tip.X, dy=swatY-tip.Y;
             double reach=swat*Math.Min(1,limit/Math.Max(1,Math.Sqrt(dx*dx+dy*dy)));
             // Undo the pose scale as well as rotation, including squash on impact.
             x+=reach*(dx*ox.X+dy*ox.Y)/(widen*widen);
             y+=reach*(dx*oy.X+dy*oy.Y)/(stretch*stretch);
             z+=reach*(dx*oz.X+dy*oz.Y)/widen;
+            contact=Project(x,y,z);
         }
         private void Ball(int color,double x,double y,double z,double rx,double ry,double rz,double softness=1.0)
         {
@@ -113,7 +120,7 @@ namespace DittoDesktop
         private void Expression()
         {
             if(!hasFace) return;
-            int ink=Sticker?(id==9?0xffd66b:0x221c27):0x2f183b;
+            int ink=id==10?0xfff3ff:Sticker?(id==9?0xffd66b:0x221c27):0x2f183b;
             double g=separation, r=Sticker?1.08:id==0?1.03:1.06;
             double lid=Math.Max(wink,Math.Max(Curl,flatten));
             double happy=expression;
@@ -238,6 +245,7 @@ namespace DittoDesktop
             if(id==0) Ditto();
             else if(id==1||id==5||id==6) BuildA(id);
             else if(id>=2&&id<=4) BuildB(id);
+            else if(id==10) Shellder();
             else BuildC(id);
             Expression();
             yaw=save;
@@ -277,7 +285,8 @@ namespace DittoDesktop
             bool moving=pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right;
             stand=moving && !m.Dropping ? Ease(m.Walk*1.65)*(1-Curl) : 0;
             rise=0;
-            if(stand>0 && id!=0)
+            if(id==10) bob=Walk*(1.5+Run)*(.5-.5*Math.Cos(Beat*2));
+            if(stand>0 && id!=0 && id!=10)
             {
                 bool four=id==2 || id==5 || id==9;
                 pitch-=Walk*(four || id==8 ? .085+.16*Run : .055+.085*Run);
@@ -351,6 +360,11 @@ namespace DittoDesktop
             pawSide=m.PawSide;
             swatX=m.ReachX;
             swatY=m.ReachY;
+            if(moving && swat>0)
+            {
+                yaw*=1-.48*swat;
+                headAngle*=1-.32*swat;
+            }
             if (pose==Pose.Idle)
             {
                 roll+=.096*m.LookX+pawSide*(.13*swat-.08*prepare);
@@ -506,6 +520,12 @@ namespace DittoDesktop
             }
             g.DrawImage(image,new Rectangle(-44,-44,88,88),0,0,image.Width,image.Height,GraphicsUnit.Pixel);
             Accents(g,effects,bubble,melt);
+            if(effects && swat>.84 && Math.Abs(contact.X-swatX)+Math.Abs(contact.Y-swatY)<9)
+            {
+                double flash=Ease((swat-.84)/.16);
+                Star(g,contact.X+3*pawSide,contact.Y-4,3.2*flash,Color.Gold);
+                Star(g,contact.X-2*pawSide,contact.Y-5,1.7*flash,Color.White);
+            }
             g.Restore(state);
         }
         internal void Preview(Graphics g,int species, double heading, int width, double step=0, double speed=0)

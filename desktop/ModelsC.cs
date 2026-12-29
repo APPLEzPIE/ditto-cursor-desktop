@@ -13,6 +13,49 @@ namespace DittoDesktop
         }
 
         // Short, airy steps; the crown floats up a fraction after the feet tuck.
+        // Two valves pivot at the back. The tongue trails the opening lid.
+        private void Shellder()
+        {
+            const int shell=0x978ad6, rim=0x7165ac, light=0xb6a9ee, skin=0x37284e;
+            double hop=Walk*(.5-.5*Math.Cos(Beat*2));
+            double shut=Math.Max(Curl,Lift*(pose==Pose.Spin ? 1 : 0));
+            double open=(1-shut)*(.36*Math.Sin(Time*2.6)+1.1*hop+1.8*prepare+2.1*swat+Lift+2*yawn);
+            double lid=22.9+open-7.4*shut;
+            Ball(rim,0,5.1,-1,15,5.2,13.4,1.3);
+            Ball(0x52416d,0,7,1,14.1,4.05,12.5);
+            for(int s=-1;s<=1;s+=2)
+            {
+                Limb(rim,s*9,5,-3,4.2,s*18.7,3.9,-5,.74,1.2);
+                Ball(shell,s*8,4.4,5,7.35,3.4,8.1,1.25);
+            }
+            Ball(shell,0,4,6.6,7.5,3.6,8.6);
+            Ball(skin,0,13.6,2.5,13.76,10.4,11.7,1.1);
+            Face(0,15.75,14.24,5.12,13.4);
+
+            Ball(rim,0,16,-6.9,14,10.25,8);
+            Ball(shell,0,lid-1,-1,15.35,8.05,14.4,1.45);
+            for(int s=-1;s<=1;s+=2)
+            {
+                Limb(rim,s*10,19,-6,3.6,s*17.7,22.4,-12,.6);
+                Limb(shell,s*10,lid+.65,-.3,4.8,s*18.2,lid+7.1,2,.68,1.1);
+                Ball(shell,s*10,lid-1.5,5,6.1,6.5,10.15,1.25);
+                Ball(0xa297e0,s*5.8,lid+.35,4,6.8,7.8,11.5,.8);
+            }
+            Ball(light,0,lid+1.2,3.5,6,7.8,12.5,.75);
+            if(shut>.94) return;
+            double length=1-Ease((shut-.15)/.79);
+            double x=(1.35*Math.Sin(Time*2.6-.7)+2.3*Walk*Math.Sin(Beat)-2.4*Turn)*length;
+            double y=9.4-length*(7.6+.68*Math.Sin(Time*3.1)+.8*hop);
+            double z=12+length*6.2;
+            Reach(ref x,ref y,ref z,30);
+            double midX=x*(.45+.32*swat), midY=(y+9.5)*.5-6*swat, midZ=(z+14)*.5+1;
+            double radius=3.3*length;
+            Limb(0xf28da6,0,9.5,12.6,radius,midX,midY,midZ,radius*1.12,.72);
+            Limb(0xfa9bb2,midX,midY,midZ,radius*1.12,x,y,z,radius*1.24,.8);
+            Ball(0xffa6ba,x,y,z,4.65*length,3.4*length,3.25*length,1);
+            Limb(0xc66082,0,9.6,12.6+radius,.3,midX,midY,midZ+radius*1.12,.16,.08);
+        }
+
         private void CGhost()
         {
             const int grape = 0x9372db;
@@ -60,6 +103,7 @@ namespace DittoDesktop
                 mx-=s*3.4*sideRest;
                 my-=(6.8+1.8*s)*sideRest;
                 mz+=1.6*sideRest;
+                if(s==pawSide) Reach(ref mx,ref my,ref mz,11);
                 Limb(grape, 9.6 * s, y + .4, 1, 3.85,
                     mx - .55 * s, my + 1.08 - reach * 2, mz - .9, 2.75, 1.42);
                 Ball(grape, mx, my, mz, 2.8, 2.75, 2.62);
@@ -135,6 +179,7 @@ namespace DittoDesktop
                 mx+=s*5.2*supine;
                 my-=1.8*supine;
                 mz+=(-15+.45*breath)*supine;
+                if(s==pawSide) Reach(ref mx,ref my,ref mz,10);
                 Limb(blue, shift + s * 10.85, shoulder - 3, -.15, 4.64, mx, my, mz, 3.88, 1.57);
                 for (int j = -1; j <= 1; j++)
                     Limb(bone, mx + s * (1.2 + 1.65 * j), my + (2.62 - j) * (1 - 2 * stand), mz + .2, .78,
@@ -234,7 +279,7 @@ namespace DittoDesktop
                 double ax = s * (3.29 + Lift * 3.38 + Walk * .89);
                 double ay = 1.74 - rise + up * up * Walk * (3.35 + .55 * Run) + Lift * 7.1;
                 double az = 5.56 + chest + drive * stride + Lift * 5.73+5*Curl;
-                if(s==pawSide) Reach(ref ax,ref ay,ref az,8);
+                if(s==pawSide) Reach(ref ax,ref ay,ref az,19);
                 Limb(coat, s*4.1,10.61,3.9+chest,3.14, ax,ay+.29,az,2.05, .88);
                 Ball(coat, ax,ay,az+1,2.75,1.68,3.13);
                 CMoonLegMark(s, ax, ay, az, chest);

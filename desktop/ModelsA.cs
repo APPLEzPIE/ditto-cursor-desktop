@@ -113,6 +113,7 @@ namespace DittoDesktop
                 palmX+=s*1.4*prone;
                 double palmZ = 3.4 + 5 * Curl + 2*prone - step * (5.5 + 2.4 * Run) - .7 * Lift;
                 PlacePaw(s,false,2.2,ref palmX,ref palmY,ref palmZ);
+                if(s==pawSide) Reach(ref palmX,ref palmY,ref palmZ,12);
                 Limb(sun, s * 7.3, 11.8+5*gallop, 1.5, 3.05, palmX, palmY, palmZ, 2.1, 1.6);
                 if(gallop>.45) Ball(sun,palmX,palmY,palmZ,2.65*gallop,3.15*gallop,2.15*gallop);
                 for (int k = -1; k <= 1; k++)
@@ -194,7 +195,7 @@ namespace DittoDesktop
                     if (pair > 0)
                     {
                         reach += Lift * 5 + Curl * 5.5;
-                        if(s==pawSide) Reach(ref paw,ref wrist,ref reach,8);
+                        if(s==pawSide) Reach(ref paw,ref wrist,ref reach,19);
                         Limb(honey, s * 4.9, 10.35, 4 + chest, 3.02, paw, wrist + .53, reach, 2.46, .92);
                     }
                     else
@@ -263,8 +264,11 @@ namespace DittoDesktop
                     footX, footY + .37, footZ, 1.46, 1.15);
                 Ball(pink, footX, footY, footZ, 3.55, 1.85, 4.34, 1.3);
                 double sway = .53 * Math.Sin(Time * 3.1 + s) - step * 2.5;
-                Limb(pink, s * 11.65, 14 + sway * .35, 5.9, 2.43, s * (12.3 + Lift * 3.8 - Curl * 4.4-2*sideRest),
-                    10.63 + sway + Lift * 10.2 + Curl-7.3*sideRest-s*1.6*sideRest, 7.84 - step * 3.7 + Curl * 2.9+1.6*sideRest, 1.7, .59);
+                double px=s*(12.3+Lift*3.8-Curl*4.4-2*sideRest);
+                double py=10.63+sway+Lift*10.2+Curl-7.3*sideRest-s*1.6*sideRest;
+                double pz=7.84-step*3.7+Curl*2.9+1.6*sideRest;
+                if(s==pawSide) Reach(ref px,ref py,ref pz,13);
+                Limb(pink, s * 11.65, 14 + sway * .35, 5.9, 2.43, px,py,pz,1.7,.59);
             }
 
             Head(15.56);

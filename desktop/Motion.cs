@@ -76,10 +76,10 @@ namespace DittoDesktop
         {
             if (index < 0)
             {
-                index = random.Next(9);
+                index = random.Next(Options.Forms.Length-1);
                 if (index >= options.FormIndex) index++;
             }
-            if (index > 9) return;
+            if (index >= Options.Forms.Length) return;
             Down = false;
             oldForm = options.FormIndex;
             options.FormIndex = index;
@@ -348,8 +348,8 @@ namespace DittoDesktop
                 {
                     // A sensor wobble should not cause a full glance or a paw strike.
                     interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-2.5)/11));
-                    if(!returning && action==Pose.Idle && !Down && p!=prev && now-swatAt>1350 && now-wakeAt>450 &&
-                        Distance(p,watchStart)>Math.Max(10,watchDistance*.48)*dpi)
+                    if(!returning && action==Pose.Idle && !Down && p!=prev && now-swatAt>650 && now-wakeAt>450 &&
+                        Distance(p,watchStart)>Math.Max(9,watchDistance*.39)*dpi)
                     {
                         swatAt=now;
                         PawSide=p.X>=watchSeat.X ? 1 : -1;
@@ -359,17 +359,17 @@ namespace DittoDesktop
                     }
                     if(action==Pose.Idle && !Down)
                     {
-                        // Watch first, lift one paw, then commit to the last seen point.
+                        // Track the dot through the wind-up, then let the wrist rebound.
                         double t=(now-swatAt)*.001;
-                        if(t<.19)
+                        if(t<.28)
                         {
-                            double follow=1-Math.Exp(-.021*Math.Max(0,now-lastTick));
+                            double follow=1-Math.Exp(-.034*Math.Max(0,now-lastTick));
                             ReachX+=((p.X-watchSeat.X)*36.0/ScaleSize-ReachX)*follow;
                             ReachY+=((p.Y-watchSeat.Y)*36.0/ScaleSize-ReachY)*follow;
-                            if(t<.09 && Math.Abs(ReachX)>3) PawSide=ReachX>=0 ? 1 : -1;
+                            if(t<.065 && Math.Abs(ReachX)>4) PawSide=ReachX>=0 ? 1 : -1;
                         }
-                        Prepare=Ease(t/.17)*(1-Ease((t-.17)/.12));
-                        Swat=Ease((t-.15)/.14)*(1-Ease((t-.33)/.32));
+                        Prepare=Ease(t/.145)*(1-Ease((t-.145)/.14))+.27*Ease((t-.34)/.095)*(1-Ease((t-.435)/.16));
+                        Swat=Ease((t-.125)/.145)*(1-Ease((t-.315)/.23));
                     }
                     if(now-lastMove>1450 && p==prev)
                     {
