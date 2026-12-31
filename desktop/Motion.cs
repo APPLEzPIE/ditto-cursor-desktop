@@ -303,6 +303,9 @@ namespace DittoDesktop
         internal double Wake;
         internal int PawSide;
         private double lookVX, lookVY;
+        private bool passing;
+        private Point entry;
+        private long enteredAt;
 
         private Point Follow(Point p, Rectangle area, double dpi, int radius, bool reset, long now)
         {
@@ -312,6 +315,7 @@ namespace DittoDesktop
             Swat*=release;
             Miss*=release;
             if(reset) nextSwat=now;
+            if(reset || !watching || Down || returning || action!=Pose.Idle) passing=false;
             if(reset || watchDistance!=options.FollowDistance || action==Pose.Drag || Dropping)
             {
                 watching=false;
@@ -341,10 +345,17 @@ namespace DittoDesktop
                 // A fast pointer can double back to the pet while the goal is
                 // still several strides ahead. Brake at the pet, not at the goal.
                 double here=Distance(p,Center)/dpi;
-                bool caught=here<=watchDistance+3 && Distance(prev,Center)/dpi>here+3;
+                double elapsed=Math.Max(1,now-lastTick);
+                double approach=(Distance(prev,Center)/dpi-here)*1000/elapsed;
+                bool caught=here<=watchDistance+3 && approach>115;
                 if(atGoal || caught)
                 {
                     watching=true;
+                    // A straight pass brakes the body but doesn't start a paw gesture.
+                    passing=caught && approach>145 &&
+                        (!atGoal || (paused && Distance(p,prev)<.65*watchDistance*dpi));
+                    entry=paused ? prev : p;
+                    enteredAt=now;
                     watchSeat=atGoal ? lastGoal : Center;
                     watchOrigin=watchStart=atGoal ? prev : p;
                     interest=0;
@@ -359,11 +370,24 @@ namespace DittoDesktop
             {
                 double away=Distance(p,watchSeat)/dpi;
                 double reach=Math.Max(watchDistance,.72*ScaleSize/dpi)+Math.Max(8,options.Size*.23);
+                if(passing)
+                {
+                    double along=(double)(p.X-watchSeat.X)*(entry.X-watchSeat.X)+(double)(p.Y-watchSeat.Y)*(entry.Y-watchSeat.Y);
+                    double radialStep=Math.Abs(away-Distance(prev,watchSeat)/dpi);
+                    bool circling=away>watchDistance*.88 && radialStep<.35*Distance(p,prev)/dpi;
+                    if(away>watchDistance && along<0) reach=watchDistance;
+                    else if((p==prev && now-lastMove>=32) || now-enteredAt>360 || circling)
+                    {
+                        passing=false;
+                        watchOrigin=watchStart=entry;
+                    }
+                    else if(away<=reach) return watchSeat;
+                }
                 if(away<=reach && !(Down && Distance(p,press)>7*dpi))
                 {
                     // A sensor wobble should not cause a full glance or a paw strike.
                     interest=Math.Max(interest,Ease((Distance(p,watchOrigin)/dpi-2.5)/11));
-                    if(!returning && action==Pose.Idle && !Down && p!=prev && now>=nextSwat && now-wakeAt>450 &&
+                    if(!returning && action==Pose.Idle && !Down && (p!=prev || now-lastMove<=48) && now>=nextSwat && now-wakeAt>450 &&
                         Distance(p,watchStart)>Math.Max(9,watchDistance*.39)*dpi)
                     {
                         swatAt=now;
@@ -639,7 +663,8 @@ namespace DittoDesktop
             }
             double dt = Math.Min(.08, Math.Max(0, now - lastTick) * .001);
             lastTick = now;
-            double freq = Down ? 44 : options.Speed == 0 ? 23 : options.Speed == 1 ? 36 : 50;
+            double fast=options.Speed==0 ? 23 : options.Speed==1 ? 36 : 50;
+            double freq=Down ? 44 : fast;
             if (Down)
             {
                 if (action!=Pose.Drag && Distance(p,press)>7*dpi) Play(Pose.Drag,now,0);
@@ -659,14 +684,17 @@ namespace DittoDesktop
                 returning=true;
                 returnLimit=Math.Min(1350,520+.54*gap);
             }
-            if(action==Pose.Idle && !Down && !watching && !returning)
+            // A button press is still pursuit until the drag threshold is crossed.
+            if((action==Pose.Idle || (action==Pose.Tap && !dropped)) && !watching && !returning)
             {
                 // Ease into ordinary pursuit, but catch up across large screen jumps.
                 double cruise=options.Speed==0 ? 13 : options.Speed==1 ? 17 : 24;
+                if(RenderForm==8) cruise*=.86;
+                if(RenderForm==5 || RenderForm==9) cruise*=1.09;
                 double catchUp=Ease((gap-110)/240);
                 // Finish the last steps before the standing pose plants both feet.
                 if(p==prev) cruise*=1+.45*Ease((now-lastMove-32)/88.0);
-                freq=cruise+(freq-cruise)*catchUp;
+                freq=cruise+(fast-cruise)*catchUp;
                 damping=.89+.09*catchUp;
             }
             Chase(p,now,reset,gap,ref freq,ref damping);

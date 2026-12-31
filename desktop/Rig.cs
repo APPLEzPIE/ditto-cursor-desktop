@@ -12,7 +12,7 @@ namespace DittoDesktop
         const int Lilac=0xd391f4;
         private readonly Volume volume = new Volume();
         internal bool Sticker=true;
-        private double tailSide, tailUp;
+        private double tailSide, tailUp, earLag, plant;
         private bool dropping;
         private double gallop, strideFlex, stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
@@ -294,7 +294,7 @@ namespace DittoDesktop
             bool moving=pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right;
             stand=moving && !m.Dropping ? Ease(m.Walk*1.65)*(1-Curl) : 0;
             rise=0;
-            if(id==10) bob=Walk*(1.5+Run)*(.5-.5*Math.Cos(Beat*2));
+            if(id==10) bob=Walk*(2.5+2.25*Run)*(.5-.5*Math.Cos(Beat*2));
             if(stand>0 && id!=0 && id!=10)
             {
                 bool four=id==2 || id==5 || id==9;
@@ -328,6 +328,8 @@ namespace DittoDesktop
             double settle=Ease((Curl-.06)/.90);
             prone=m.CanGallop ? settle : 0;
             gallop=m.CanGallop && moving ? Run*(1-prone) : 0;
+            plant=moving && !m.Down ? Clamp(m.Brake)*Walk : 0;
+            earLag=m.EarLag;
             tailSide=Math.Tanh(m.TailSide)*(1-Curl);
             tailUp=Math.Tanh(m.TailUp)*(1-Curl);
             strideFlex=0;
@@ -362,11 +364,23 @@ namespace DittoDesktop
                 roll+=.24*Math.Sin(yaw)*m.Air;
                 wink=Math.Max(wink,Math.Max(yawn,-m.Squish*2.3));
                 Lift=.9*m.Air;
+                double weight=id==8 ? 1.26 : fox ? .82 : 1;
+                double brace=m.Brake*weight;
+                pitch+=(.17-.11*gallop)*brace-.09*m.Gather;
+                squash-=(id==0 ? .21 : .12)*(brace+m.Gather);
+                bob*=1-.52*brace;
+                headAngle+=.19*m.Curiosity*m.LookX;
+                roll+=.09*m.Curiosity*m.LookX;
+                squash-=.075*m.Curiosity+.08*m.Prepare;
+                gaze+=.12*m.Gather;
                 gaze+=.34*m.LookY;
             }
             prepare=moving ? m.Prepare : 0;
             swat=moving ? m.Swat : 0;
-            pawSide=m.PawSide;
+            // A tentative paw lift is not a strike and never triggers a miss.
+            if(moving && id!=10 && m.Miss<.01 && m.Swat<.01 && m.Prepare<.01 && m.Curiosity>.01)
+                prepare=.33*m.Curiosity;
+            pawSide=prepare>m.Prepare ? (m.LookX<0 ? -1 : 1) : m.PawSide;
             swatX=m.ReachX;
             swatY=m.ReachY;
             if(moving && m.Miss>0)
@@ -540,7 +554,7 @@ namespace DittoDesktop
             }
             g.DrawImage(image,new Rectangle(-44,-44,88,88),0,0,image.Width,image.Height,GraphicsUnit.Pixel);
             Accents(g,effects,bubble,melt);
-            if(effects && m.Miss>.02) SweatDrop(g,m.Miss);
+            if(id==10 && effects && m.Miss>.02) SweatDrop(g,m.Miss);
             if(swat>.84 && m.Miss==0 && m.TouchesPointer(contact.X,contact.Y) && effects)
             {
                 double flash=Ease((swat-.84)/.16);

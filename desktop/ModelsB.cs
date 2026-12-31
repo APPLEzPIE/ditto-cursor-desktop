@@ -59,6 +59,7 @@ namespace DittoDesktop
                 double x = s * ((front ? 8.45 : 9.85) + .25 * up + Lift * 1.4);
                 double z = (front ? 7.0 : -7.3) + reach + (front ? 4.8 : -2.3) * Lift;
                 double y = 2.35 - rise + up + Lift * (front ? 4.2 : 1.4);
+                if(front) { z+=(9.2-z)*plant; y-=up*plant; }
                 if(front && s==pawSide) Reach(ref x,ref y,ref z,18);
                 Limb(mint, s * (front ? 7.7 : 8.75), 7.35 + load, front ? 4 : -6.35,
                     front ? 3.85 : 4.1, x, y, z, 2.32, 1.35);

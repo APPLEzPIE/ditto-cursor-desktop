@@ -24,7 +24,7 @@ namespace DittoDesktop
             const int shell=0x978ad6, rim=0x7165ac, light=0xb6a9ee, skin=0x37284e;
             double hop=Walk*(.5-.5*Math.Cos(Beat*2));
             double shut=Math.Max(Curl,Lift*(pose==Pose.Spin ? 1 : 0));
-            double open=(1-shut)*(.36*Math.Sin(Time*2.6)+1.1*hop+1.8*prepare+2.1*swat+Lift+2*yawn);
+            double open=(1-shut)*(.36*Math.Sin(Time*2.6)+1.85*hop+1.8*prepare+2.1*swat+Lift+2*yawn);
             double lid=22.9+open-7.4*shut;
             Ball(rim,0,5.1,-1,15,5.2,13.4,1.3);
             Ball(0x52416d,0,7,1,14.1,4.05,12.5);
@@ -234,7 +234,7 @@ namespace DittoDesktop
         {
             const int coat = 0x58618d, gold = 0xffd454;
             double flick = Math.Pow(Math.Max(0, Math.Cos(Time * 2.77 + s * .9)), 22) * (1 - Curl);
-            double bend = Flop * 1.26 + Run * 1.32 + Turn * s * 1.22 + Curl * 3 + flick * 1.64;
+            double bend = s*earLag*2.3 + Flop * 1.26 + Run * 1.32 + Turn * s * 1.22 + Curl * 3 + flick * 1.64;
             bend+=s*twitch*1.55-2.45*alert-prepare*s*pawSide*1.38-.97*Run*Math.Sin(Beat-.88);
             double x1 = s * 5.8, y1 = y + 5.3, z1 = z - 1.11;
             double x2 = s * (9.65 + bend * .34), y2 = y + 11.25 - bend * .38;
@@ -302,6 +302,8 @@ namespace DittoDesktop
                 double ax = s * (3.29 + Lift * 3.38 + Walk * .89);
                 double ay = 1.74 - rise + up * up * Walk * (3.35 + .55 * Run) + Lift * 7.1;
                 double az = 5.56 + chest + drive * stride + Lift * 5.73+5*Curl;
+                az+=(8+chest-az)*plant;
+                ay+=(1.74-rise-ay)*plant;
                 if(s==pawSide) Reach(ref ax,ref ay,ref az,19);
                 Limb(coat, s*4.1,10.61,3.9+chest,3.14, ax,ay+.29,az,2.05, .88);
                 Ball(coat, ax,ay,az+1,2.75,1.68,3.13);

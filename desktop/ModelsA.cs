@@ -33,7 +33,8 @@ namespace DittoDesktop
             double drive=Walk*gallop;
             double step=drive*Math.Sin(phase)*(id==4 ? 4.7 : 5.6);
             double span=(rear ? -1 : 1)*(8.3+1.4*strideFlex);
-            double height=pad+drive*lift*lift*3.6;
+            if(!rear) step+=(2.6-step)*plant;
+            double height=pad+drive*lift*lift*3.6*(rear ? 1 : 1-plant);
             double reach=span+step+(rear ? -1 : 3)*prone;
             double angle=1.15*gallop+1.34*prone;
             double c=Math.Cos(angle),s=Math.Sin(angle);
@@ -128,7 +129,7 @@ namespace DittoDesktop
             Ball(sun, 0, 18.6, 2, 11.45, 6.5, 9.3, 2);
             for (int s = -1; s <= 1; s += 2)
             {
-                double bend = Flop * 1.85 + .43 * Math.Sin(2.3 * Time + s) - Run * 1.3 - Curl * 5;
+                double bend = s*earLag*2.3 + Flop * 1.85 + .43 * Math.Sin(2.3 * Time + s) - Run * 1.3 - Curl * 5;
                 bend+=1.2*twitch*s;
                 double tx = s * (13.5 - bend * .52 - 1.3 * Lift) - Turn * 2.3;
                 double ty = 36 + bend + s * Turn * 1.1 - (s<0 ? 2 : -2)*prone;
@@ -194,6 +195,8 @@ namespace DittoDesktop
                     double paw = s * (pair > 0 ? 4.1 + Lift * 2.7 : 7.8 - stand * 2.35);
                     if (pair > 0)
                     {
+                        reach+=(7.7+chest-reach)*plant;
+                        wrist+=(1.96-rise-wrist)*plant;
                         reach += Lift * 5 + Curl * 5.5;
                         if(s==pawSide) Reach(ref paw,ref wrist,ref reach,19);
                         Limb(honey, s * 4.9, 10.35, 4 + chest, 3.02, paw, wrist + .53, reach, 2.46, .92);
@@ -228,7 +231,7 @@ namespace DittoDesktop
             Ball(honey, 0, 19, 2.76, 11.4, 6.7, 9.1, 1.86);
             for (int s = -1; s <= 1; s += 2)
             {
-                double fold = 1.6 * Flop + .58 * Math.Sin(Time * 2.4 + s * 1.8) - 4.9 * Curl - 2.5 * Run;
+                double fold = s*earLag*2.6 + 1.6 * Flop + .58 * Math.Sin(Time * 2.4 + s * 1.8) - 4.9 * Curl - 2.5 * Run;
                 fold+=s*twitch*1.7+alert*3.3+prepare*s*pawSide*1.75+1.14*Run*Math.Sin(Beat-.83);
                 double ex = s * (15.5 - fold * .4) - Turn * 1.85;
                 double ey = 36.6 + fold - Turn * s * 1.5;

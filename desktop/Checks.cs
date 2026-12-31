@@ -206,6 +206,41 @@ namespace DittoDesktop
                     }
                     Check(maxDrift<=6 && sprint.Walk<.05,"cursor turns back to moving pet without pause, "+interval+"ms");
                 }
+                foreach(int interval in new[]{8,16,32})
+                {
+                    var start=new Motion(new Options{Speed=0,FollowDistance=36,FormIndex=4});
+                    double gather=0, brake=0, falseReach=0;
+                    for(int t=-960;t<=1280;t+=interval)
+                    {
+                        start.Tick(new Point(400+Math.Max(0,Math.Min(t,640))/2,400),screen,1,t+960);
+                        if(t<320) gather=Math.Max(gather,start.Gather);
+                        if(t>640) brake=Math.Max(brake,start.Brake);
+                        falseReach=Math.Max(falseReach,start.Prepare);
+                    }
+                    Check(gather>.7 && brake>.5 && start.Brake<.01 && falseReach<.01,"gather, run past and brake "+interval);
+                    var click=new Motion(new Options{Speed=0,FollowDistance=36});
+                    var reverse=new Motion(new Options{Speed=0,FollowDistance=36});
+                    int startX=0, forward=0, lastX=0;
+                    double peak=0, swat=0;
+                    for(int t=-960;t<=768;t+=interval)
+                    {
+                        var mouse=new Point(800+Math.Min(t,0)/2,400);
+                        if(t==interval) click.Input(1,0,mouse,960+t,1);
+                        if(t>=48 && click.Down) click.Input(2,0,mouse,960+t,1);
+                        click.Tick(mouse,screen,1,t+960);
+                        reverse.Tick(new Point(800-Math.Abs(t)/4,400),screen,1,t+960);
+                        if(t==0) startX=reverse.Center.X;
+                        if(t>0)
+                        {
+                            peak=Math.Max(peak,(click.Center.X-lastX)*1000.0/interval);
+                            forward=Math.Max(forward,reverse.Center.X-startX);
+                            swat=Math.Max(swat,reverse.Swat);
+                        }
+                        lastX=click.Center.X;
+                    }
+                    Check(peak<=625,"click retains pursuit inertia "+interval);
+                    Check(forward>=10 && forward<=23 && swat<.001 && reverse.Center.X<700,"brake and reverse without play "+interval);
+                }
                 Motion jitter=new Motion(new Options {FollowDistance=36});
                 for(int t=0;t<800;t+=16) jitter.Tick(pt,screen,1.5,t);
                 Point still=jitter.Center;
@@ -273,6 +308,15 @@ namespace DittoDesktop
                                 throw new InvalidOperationException("miss response "+species+" far="+farAway+" peak="+reaction);
                         }
                         Check(true,"high five distinguishes hit and miss, form "+species);
+                        var miss=new Motion(new Options{FormIndex=species});
+                        miss.Tick(dot,screen,1,0);
+                        miss.Miss=1; miss.PawSide=1;
+                        page.Clear(Color.Transparent);
+                        gaitRig.Draw(page,miss,72,false);
+                        int dry=image.GetPixel(32,34).ToArgb();
+                        page.Clear(Color.Transparent);
+                        gaitRig.Draw(page,miss,72,true);
+                        Check((image.GetPixel(32,34).ToArgb()!=dry)==(species==10),"sweat only on shell, form "+species);
                     }
                     // Changing only the target height must move the actual paw or tongue.
                     for(int species=0;species<Options.Forms.Length;species++)
