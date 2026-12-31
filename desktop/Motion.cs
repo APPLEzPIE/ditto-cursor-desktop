@@ -659,6 +659,16 @@ namespace DittoDesktop
                 returning=true;
                 returnLimit=Math.Min(1350,520+.54*gap);
             }
+            if(action==Pose.Idle && !Down && !watching && !returning)
+            {
+                // Ease into ordinary pursuit, but catch up across large screen jumps.
+                double cruise=options.Speed==0 ? 13 : options.Speed==1 ? 17 : 24;
+                double catchUp=Ease((gap-110)/240);
+                // Finish the last steps before the standing pose plants both feet.
+                if(p==prev) cruise*=1+.45*Ease((now-lastMove-32)/88.0);
+                freq=cruise+(freq-cruise)*catchUp;
+                damping=.89+.09*catchUp;
+            }
             Chase(p,now,reset,gap,ref freq,ref damping);
             if(returning)
             {
@@ -727,7 +737,7 @@ namespace DittoDesktop
             // Hold the stance, not the feet's walking cycle. Nearby play and
             // sensor jitter must not start another sit/stand transition.
             if(reset || Down || action!=Pose.Idle) lastStride=-2000;
-            else if(!watching && (returning || Math.Abs(vx)+Math.Abs(vy)>14*dpi))
+            else if(!watching && (returning || (Center!=goal && Math.Abs(vx)+Math.Abs(vy)>14*dpi)))
                 lastStride=now;
             stand=1-Ease((now-lastStride-480)/530.0);
             Pose previous=Animation;

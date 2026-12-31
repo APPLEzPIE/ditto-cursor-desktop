@@ -172,6 +172,25 @@ namespace DittoDesktop
                 }
                 foreach(int interval in new[]{8,16,32})
                 {
+                    int previousGap=int.MaxValue;
+                    for(int mode=0;mode<3;mode++)
+                    {
+                        var follow=new Motion(new Options{Speed=mode,FollowDistance=36});
+                        for(int t=0;t<=960;t+=interval) follow.Tick(new Point(300+t/2,400),screen,1,t);
+                        int gap=780-follow.Center.X;
+                        Check(gap<previousGap && gap<120 && gap>=(mode==0 ? 85 : mode==1 ? 70 : 58),
+                            "distinct chase lag "+mode+" at "+interval+"ms");
+                        previousGap=gap;
+                        for(int t=960+interval;t<=1536;t+=interval)
+                        {
+                            follow.Tick(new Point(780,400),screen,1,t);
+                            if(follow.Center.X>745) throw new InvalidOperationException("overshoot on stop");
+                        }
+                        Check(Math.Abs(follow.Center.X-744)<=1,"restored follow distance after braking");
+                    }
+                }
+                foreach(int interval in new[]{8,16,32})
+                {
                     var sprint=new Motion(new Options{Speed=0,FollowDistance=36});
                     int tick=0;
                     for(;tick<800;tick+=interval)
@@ -464,9 +483,9 @@ namespace DittoDesktop
                 Motion steps=new Motion(new Options());
                 for(int i=0;i<=100;i++) steps.Tick(new Point(300+i,300),screen,1,i*16);
                 Check(steps.Walk>.6 && steps.Run<.05 && Math.Sin(steps.Yaw)>.75,"small steps at 62 pixels per second");
-                Check(400-steps.Center.X>=20 && 400-steps.Center.X<=30,"close walking distance");
+                Check(400-steps.Center.X>=25 && 400-steps.Center.X<=34,"short walking lag");
                 for(int i=1;i<=52;i++) steps.Tick(new Point(400+10*i,300),screen,1,1600+i*16);
-                Check(steps.Run>.85 && 920-steps.Center.X<=52,"close running at 625 pixels per second");
+                Check(steps.Run>.85 && 920-steps.Center.X>=75 && 920-steps.Center.X<=95,"running lag at 625 pixels per second");
                 double turnStep=0;
                 for(int i=1;i<=40;i++)
                 {
@@ -483,7 +502,7 @@ namespace DittoDesktop
                     Check(resume.Walk>.7 && resume.Center==new Point(566,346),"hold arrival side during pause "+frame);
                     for(int t=frame;t<=480;t+=frame)
                         resume.Tick(new Point(530+t/2,350),screen,1,960+t);
-                    Check(resume.Center.X>685 && resume.Walk>.8,"resume walking after pause "+frame);
+                    Check(Math.Abs((770-resume.Center.X)-84)<=10 && resume.Walk>.8,"resume walking after pause "+frame);
                     for(int t=480+frame;t<=608;t+=frame)
                         resume.Tick(new Point(530+t/2,350),screen,1,960+t);
                     Check(Math.Sin(resume.Yaw)>.9,"turn when pointer reverses "+frame);
@@ -730,10 +749,10 @@ namespace DittoDesktop
                     for (int t=step; t<=2048; t+=step)
                     {
                         chase.Tick(new Point(pt.X+Math.Min(t,256),pt.Y),screen,1,t);
-                        if(t<=448) peak=Math.Max(peak,chase.Center.X-(pt.X+256-25));
+                        peak=Math.Max(peak,chase.Center.X-target);
                         if(t>=320 && t<950 && chase.Walk<.6) throw new InvalidOperationException("sat during short pause");
                     }
-                    Check(peak>=2 && peak<=12 && chase.Center.X==target, "bounded stop rebound at "+step+" ms");
+                    Check(peak<=2 && chase.Center.X==target, "damped stop at "+step+" ms");
                     double look=0;
                     for (int t=2048+step; t<=6000; t+=step)
                     {
