@@ -30,7 +30,9 @@ namespace DittoDesktop
         private bool positioning;
         private Point anchor;
 
-        private readonly Chip update;
+        private readonly Chip update, motionPage;
+        private int firstBasic, firstMotion, endMotion;
+        private bool showMotion;
         private readonly Action exitAfterUpdate;
         private bool updating;
         private enum Kind { Form, Choice, Switch, Dismiss, Primary, Exit }
@@ -72,6 +74,7 @@ namespace DittoDesktop
                 if (!Visible || previewing==null || !options.Sculpted) animate.Stop();
                 else previewing.Invalidate();
             };
+            firstBasic=Controls.Count;
             Row(237, "动画风格", new[] { "贴纸", "立体", "像素" },
                 new[] { 2, 1, 0 }, () => options.Style, v => options.Style = v);
             Row(280, "精灵大小", new[] { "26 px", "36 px", "48 px", "64 px" },
@@ -84,6 +87,16 @@ namespace DittoDesktop
                 new[] { 16, 25, 36, 50 }, () => options.FollowDistance, v => options.FollowDistance = v);
             Row(452, "黑点直径", new[] { "6 px", "9 px", "11 px", "14 px" },
                 new[] { 6, 9, 11, 14 }, () => options.DotSize, v => options.DotSize = v);
+            firstMotion=Controls.Count;
+            int[] levels={0,1,2};
+            Row(237,"跟随阻尼",new[]{"轻","标准","重"},levels,()=>options.Damping,v=>options.Damping=v);
+            Row(280,"动作幅度",new[]{"轻柔","自然","活泼"},levels,()=>options.Activity,v=>options.Activity=v);
+            Row(323,"待机频率",new[]{"偶尔","正常","频繁"},levels,()=>options.IdleRate,v=>options.IdleRate=v);
+            Row(366,"入睡时间",new[]{"8 秒","12.5 秒","30 秒","60 秒"},new[]{8000,12500,30000,60000},()=>options.SleepMs,v=>options.SleepMs=v);
+            Row(409,"互动频率",new[]{"偶尔","正常","频繁"},levels,()=>options.PlayRate,v=>options.PlayRate=v);
+            endMotion=Controls.Count;
+            motionPage=Add(Kind.Choice,"动作设置",201,12,82,34,null,delegate { ShowMotion(!showMotion); });
+            ShowMotion(false);
             Toggle(18, 508, "双击变身", () => options.DoubleClick, v => options.DoubleClick = v);
             Toggle(218, 508, "互动音效", () => options.Sound, v => options.Sound = v);
             Toggle(18, 544, "场景道具", () => options.Toys, v => options.Toys = v);
@@ -116,6 +129,22 @@ namespace DittoDesktop
             Controls.Add(chip);
             return chip;
         }
+
+        internal void ShowMotion(bool value)
+        {
+            showMotion=value;
+            motionPage.Text=motionPage.AccessibleName=value ? "返回常规" : "动作设置";
+            for(int i=firstBasic;i<endMotion;i++) Controls[i].Visible=(i>=firstMotion)==value;
+            Invalidate();
+        }
+
+        #if TEST
+        internal bool OnCurrentPage(Control control)
+        {
+            int index=Controls.IndexOf(control);
+            return index<firstBasic || index>=endMotion || (index>=firstMotion)==showMotion;
+        }
+#endif
 
         private void Row(int y, string title, string[] choices, int[] values, Func<int> read, Action<int> set)
         {
@@ -387,16 +416,25 @@ namespace DittoDesktop
                 g.FillRectangle(line, Box(18, 499, 374, 1));
             }
             Sprite(g, 0, P(36), P(30), P(61));
-            Write(g, "Ditto Cursor", titleFont, Box(60, 2, 190, 54), Ink, false);
+            Write(g, "Ditto Cursor", titleFont, Box(60, 2, 141, 54), Ink, false);
             Write(g, options.Paused ? "已暂停" : "跟随中", smallFont, Box(302, 2, 45, 54), Quiet, true);
             using (SolidBrush status = new SolidBrush(options.Paused ? Color.DarkGray : Gold))
                 g.FillEllipse(status, Box(289, 25, 8, 8));
-            Write(g, "动画风格", bodyFont, Box(20, 237, 76, 34), Ink, false);
-            Write(g, "精灵大小", bodyFont, Box(20, 280, 76, 34), Ink, false);
-            Write(g, "不透明度", bodyFont, Box(20, 323, 76, 34), Ink, false);
-            Write(g, "跟随速度", bodyFont, Box(20, 366, 76, 34), Ink, false);
-            Write(g, "跟随距离", bodyFont, Box(20, 409, 76, 34), Ink, false);
-            Write(g, "黑点直径", bodyFont, Box(20, 452, 76, 34), Ink, false);
+            if(showMotion)
+            {
+                string[] labels={"跟随阻尼","动作幅度","待机频率","入睡时间","互动频率"};
+                for(int i=0;i<labels.Length;i++) Write(g,labels[i],bodyFont,Box(20,237+i*43,76,34),Ink,false);
+                Write(g,"阻尼越重，起步和停下越缓。设置自动保存。",smallFont,Box(18,452,374,34),Quiet,true);
+            }
+            else
+            {
+                Write(g, "动画风格", bodyFont, Box(20, 237, 76, 34), Ink, false);
+                Write(g, "精灵大小", bodyFont, Box(20, 280, 76, 34), Ink, false);
+                Write(g, "不透明度", bodyFont, Box(20, 323, 76, 34), Ink, false);
+                Write(g, "跟随速度", bodyFont, Box(20, 366, 76, 34), Ink, false);
+                Write(g, "跟随距离", bodyFont, Box(20, 409, 76, 34), Ink, false);
+                Write(g, "黑点直径", bodyFont, Box(20, 452, 76, 34), Ink, false);
+            }
             Write(g, "恢复光标  Ctrl + Alt + F8", smallFont, Box(18, 650, 174, 32), Quiet, true);
         }
 

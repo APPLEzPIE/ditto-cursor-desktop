@@ -113,6 +113,12 @@ namespace DittoDesktop
                 palmY+=14.2*prone;
                 palmX+=s*1.4*prone;
                 double palmZ = 3.4 + 5 * Curl + 2*prone - step * (5.5 + 2.4 * Run) - .7 * Lift;
+                if(s>0)
+                {
+                    palmX+=(8-palmX)*special;
+                    palmY+=(20+1.4*Math.Sin(Time*13)-palmY)*special;
+                    palmZ+=(9-palmZ)*special;
+                }
                 PlacePaw(s,false,2.2,ref palmX,ref palmY,ref palmZ);
                 if(s==pawSide) Reach(ref palmX,ref palmY,ref palmZ,12);
                 Limb(sun, s * 7.3, 11.8+5*gallop, 1.5, 3.05, palmX, palmY, palmZ, 2.1, 1.6);
@@ -129,7 +135,7 @@ namespace DittoDesktop
             Ball(sun, 0, 18.6, 2, 11.45, 6.5, 9.3, 2);
             for (int s = -1; s <= 1; s += 2)
             {
-                double bend = s*earLag*2.3 + Flop * 1.85 + .43 * Math.Sin(2.3 * Time + s) - Run * 1.3 - Curl * 5;
+                double bend = special*3*Math.Sin(Time*14+s*1.7)+s*earLag*2.3 + Flop * 1.85 + .43 * Math.Sin(2.3 * Time + s) - Run * 1.3 - Curl * 5;
                 bend+=1.2*twitch*s;
                 double tx = s * (13.5 - bend * .52 - 1.3 * Lift) - Turn * 2.3;
                 double ty = 36 + bend + s * Turn * 1.1 - (s<0 ? 2 : -2)*prone;
@@ -231,7 +237,7 @@ namespace DittoDesktop
             Ball(honey, 0, 19, 2.76, 11.4, 6.7, 9.1, 1.86);
             for (int s = -1; s <= 1; s += 2)
             {
-                double fold = s*earLag*2.6 + 1.6 * Flop + .58 * Math.Sin(Time * 2.4 + s * 1.8) - 4.9 * Curl - 2.5 * Run;
+                double fold = special*3.4*Math.Sin(Time*12+s*1.4)+s*earLag*2.6 + 1.6 * Flop + .58 * Math.Sin(Time * 2.4 + s * 1.8) - 4.9 * Curl - 2.5 * Run;
                 fold+=s*twitch*1.7+alert*3.3+prepare*s*pawSide*1.75+1.14*Run*Math.Sin(Beat-.83);
                 double ex = s * (15.5 - fold * .4) - Turn * 1.85;
                 double ey = 36.6 + fold - Turn * s * 1.5;

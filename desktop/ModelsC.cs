@@ -23,7 +23,7 @@ namespace DittoDesktop
         {
             const int shell=0x978ad6, rim=0x7165ac, light=0xb6a9ee, skin=0x37284e;
             double hop=Walk*(.5-.5*Math.Cos(Beat*2));
-            double shut=Math.Max(Curl,Lift*(pose==Pose.Spin ? 1 : 0));
+            double shut=Math.Max(Clamp(special*1.6),Math.Max(Curl,Lift*(pose==Pose.Spin ? 1 : 0)));
             double open=(1-shut)*(.36*Math.Sin(Time*2.6)+1.85*hop+1.8*prepare+2.1*swat+Lift+2*yawn);
             double lid=22.9+open-7.4*shut;
             Ball(rim,0,5.1,-1,15,5.2,13.4,1.3);
@@ -35,7 +35,7 @@ namespace DittoDesktop
             }
             Ball(shell,0,4,6.6,7.5,3.6,8.6);
             Ball(skin,0,13.6,2.5,13.76,10.4,11.7,1.1);
-            Face(0,15.75,14.24,5.12,13.4);
+            if(shut<.68) Face(0,15.75,14.24,5.12,13.4);
 
             Ball(rim,0,16,-6.9,14,10.25,8);
             Ball(shell,0,lid-1,-1,15.35,8.05,14.4,1.45);
@@ -50,7 +50,7 @@ namespace DittoDesktop
             if(shut>.94) return;
             double length=1-Ease((shut-.15)/.79);
             double x=(1.35*Math.Sin(Time*2.6-.7)+2.3*Walk*Math.Sin(Beat)-2.4*Turn)*length;
-            double y=9.4-length*(7.6+.68*Math.Sin(Time*3.1)+.8*hop);
+            double y=9.4-length*(7.6+5*special+.68*Math.Sin(Time*3.1)+.8*hop);
             double z=12+length*6.2;
             Reach(ref x,ref y,ref z,30);
             // Bow perpendicular to the reach so even a short tongue cannot fold
@@ -202,6 +202,12 @@ namespace DittoDesktop
                 mx+=s*5.2*supine;
                 my-=1.8*supine;
                 mz+=(-15+.45*breath)*supine;
+                if(s>0)
+                {
+                    mx+=(5+1.8*Math.Sin(Time*9)-mx)*Clamp(special);
+                    my+=(11+1.8*Math.Cos(Time*9)-my)*Clamp(special);
+                    mz+=(14-mz)*Clamp(special);
+                }
                 if(s==pawSide) Reach(ref mx,ref my,ref mz,10);
                 Limb(blue, shift + s * 10.85, shoulder - 3, -.15, 4.64, mx, my, mz, 3.88, 1.57);
                 for (int j = -1; j <= 1; j++)
@@ -232,9 +238,10 @@ namespace DittoDesktop
         // Tapered velvet ears with a gold band and individual delayed tip movement.
         private void CMoonEar(int s, double y, double z)
         {
-            const int coat = 0x58618d, gold = 0xffd454;
+            const int coat = 0x58618d;
+            int gold=MoonGlow();
             double flick = Math.Pow(Math.Max(0, Math.Cos(Time * 2.77 + s * .9)), 22) * (1 - Curl);
-            double bend = s*earLag*2.3 + Flop * 1.26 + Run * 1.32 + Turn * s * 1.22 + Curl * 3 + flick * 1.64;
+            double bend = -special*2.5+s*earLag*2.3 + Flop * 1.26 + Run * 1.32 + Turn * s * 1.22 + Curl * 3 + flick * 1.64;
             bend+=s*twitch*1.55-2.45*alert-prepare*s*pawSide*1.38-.97*Run*Math.Sin(Beat-.88);
             double x1 = s * 5.8, y1 = y + 5.3, z1 = z - 1.11;
             double x2 = s * (9.65 + bend * .34), y2 = y + 11.25 - bend * .38;
@@ -248,9 +255,16 @@ namespace DittoDesktop
             Limb(coat, x3,y3,z3,2.7, x4,y4,z4,.34, .76);
         }
 
+        private int MoonGlow()
+        {
+            double glow=Clamp(special*(.65+.35*Math.Cos(Time*6)));
+            return 0xffd454+((int)(40*glow)<<8)+(int)(116*glow);
+        }
+
         private void CMoon()
         {
-            const int coat = 0x58618d, gold = 0xffd454;
+            const int coat = 0x58618d;
+            int gold=MoonGlow();
             double cat = Walk * Math.Sin(Beat - .22);
             double roll = .51 * cat;
             double headY = 19.76 + .28 * Math.Sin(Time * 2.31) - .52 * Walk * Math.Cos(Beat * 2) - 6.9 * tuckHead;

@@ -19,7 +19,9 @@ namespace DittoDesktop
         private long nextRest, gestureAt;
         private int gesture = -1;
         private double hopV, leanV, stretchV;
-        internal double IdleHop, IdleLean, IdleStretch;
+        internal double IdleHop, IdleLean, IdleStretch, Signature;
+        internal double Energy { get { return .70+.30*options.Activity; } }
+        private bool signatureTurn=true;
 
         // Leave the initial glance and the sleep transition free of other gestures.
         private void IdleGesture(long now, double dt, bool reset)
@@ -27,18 +29,24 @@ namespace DittoDesktop
             if (reset)
             {
                 gestureAt = 0;
+                signatureTurn=true;
                 IdleHop = IdleLean = IdleStretch = hopV = leanV = stretchV = 0;
             }
-            bool quiet = action == Pose.Idle && !Down && now-lastInput >= 4200;
+            int interval=options.IdleRate==0 ? 6200 : options.IdleRate==1 ? 3200 : 2100;
+            bool quiet=action==Pose.Idle && !Down && now-lastInput >= (options.IdleRate==2 ? 2800 : 4200);
             if (!quiet) gestureAt = 0;
-            else if (now-lastInput < 10000 && (gestureAt == 0 || now-gestureAt >= 3200))
+            else if (now-lastInput < options.SleepMs-2500 && (gestureAt == 0 || now-gestureAt >= interval))
             {
                 gestureAt = now + random.Next(100,750);
-                gesture = (gesture+1+random.Next(gesture<0 ? 4 : 3))%4;
+                gesture=signatureTurn ? 4 : random.Next(4);
+                signatureTurn=!signatureTurn;
             }
             double t = quiet ? Clamp((now-gestureAt)/1550.0,0,1) : 0;
             double wave = Math.Sin(Math.PI*t);
             double weight = wave*wave;
+            double poseWeight=gesture==4 && quiet && gestureAt>0 ? weight*Energy : 0;
+            if(reset || action!=Pose.Idle || Down) Signature=0;
+            else Signature+=(poseWeight-Signature)*(1-Math.Exp(-dt*23));
             double hop = 0, lean = 0, stretch = 0;
             switch (gesture)
             {
@@ -50,9 +58,9 @@ namespace DittoDesktop
                 case 2: stretch = weight; lean = -.4*weight; break;
                 case 3: stretch = -.75*weight; lean = .8*weight; break;
             }
-            SpringStep(ref IdleHop,ref hopV,hop,dt,32,.74);
-            SpringStep(ref IdleLean,ref leanV,lean,dt,24,.78);
-            SpringStep(ref IdleStretch,ref stretchV,stretch,dt,26,.75);
+            SpringStep(ref IdleHop,ref hopV,hop*Energy,dt,32,.74);
+            SpringStep(ref IdleLean,ref leanV,lean*Energy,dt,24,.78);
+            SpringStep(ref IdleStretch,ref stretchV,stretch*Energy,dt,26,.75);
             if (quiet && t>0 && t<1) Resting=false;
         }
 
@@ -91,7 +99,12 @@ namespace DittoDesktop
             double radius=Math.Max(14,options.FollowDistance*(1-.34*focus))*dpi;
             SpringStep(ref LookX,ref lookVX,focus*Clamp((p.X-x)/radius,-1,1),dt,17,.94);
             double down=action==Pose.Idle && !Down && !watching ? tiptoe*(1-Ease((now-lastMove-180)/650.0)) : 0;
-            SpringStep(ref LookY,ref lookVY,Math.Max(down,focus)*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
+            // Follow a fast pass above the head without starting a full-body turn.
+            double overhead=action==Pose.Idle && !Down && !returning && !reset
+                ? Ease((y-p.Y)/radius)*(1-Ease(Math.Abs(p.X-x)/radius))*
+                    (1-Ease((y-p.Y-radius)/radius))*Ease(Math.Abs(dx)/(250*dpi*Math.Max(.006,dt)))
+                : 0;
+            SpringStep(ref LookY,ref lookVY,Math.Max(overhead,Math.Max(down,focus))*Clamp((p.Y-y)/radius,-1,1),dt,17,.94);
             double follow=returning ? 1 : 1-Math.Exp(-dt*19);
             double driveX=returning ? vx : dx/Math.Max(dt,.006);
             double driveY=returning ? vy : dy/Math.Max(dt,.006);
@@ -162,7 +175,8 @@ namespace DittoDesktop
             if (action==Pose.Idle && !Down) glance=Math.Max(glance,Math.Max(.8*curious,checkBack));
             IdleGesture(now,dt,reset);
             if (reset) Yawn=yawnV=0;
-            double sleepy=action==Pose.Idle && !Down ? Ease((idle-10.45)/.68)*(1-Ease((idle-11.65)/.74)) : 0;
+            double remaining=options.SleepMs*.001-idle;
+            double sleepy=action==Pose.Idle && !Down ? Ease((2.05-remaining)/.68)*(1-Ease((.85-remaining)/.74)) : 0;
             SpringStep(ref Yawn,ref yawnV,sleepy,dt,16,.85);
             rest += (Clamp((p.X-x)/ScaleSize,-1,1)*1.24-rest)*glance;
             if (action==Pose.Sleep) rest=-1.05;
@@ -179,7 +193,7 @@ namespace DittoDesktop
             double delta = action==Pose.Spin ? Angle(requested-Yaw) : Clamp(Angle(requested-Yaw+.68*align*bend),-1.12,1.12);
             double lead=pursuing ? Clamp(Angle(heading-travelYaw),-.8,.8)*align : 0;
             double headDelta = Angle(requested+.78*LookX+.26*lead-HeadYaw);
-            if(play) delta=Clamp(delta+.21*LookX,-1.12,1.12);
+            if(play) delta=Clamp(delta+.32*LookX*focus,-1.12,1.12);
             if (Math.Abs(headDelta)>2.65 && headDelta*delta<0) headDelta += 2*Math.PI*Math.Sign(delta);
             SpringStep(ref HeadYaw,ref headV,HeadYaw+headDelta,dt,active?26:13,.79);
             SpringStep(ref Yaw,ref yawV,Yaw+delta,dt,active?(action==Pose.Spin?17:16):10,action==Pose.Spin?.77:.86);
@@ -215,7 +229,7 @@ namespace DittoDesktop
             oldElevation=elevation;
             SpringStep(ref Flop,ref flopV,Clamp(.06*force+.38*launch,-1,1),dt,22,.4);
             SpringStep(ref Pitch,ref pitchV,.26*Run+.11*stride+.26*launch+.08*Spring-.23*glance-.32*IdleStretch-.34*Yawn,dt,19,.55);
-            SpringStep(ref Curl,ref curlV,action==Pose.Sleep ? 1 : 0,dt,action==Pose.Sleep ? 4.9 : 11,.88);
+            SpringStep(ref Curl,ref curlV,action==Pose.Sleep ? 1 : 0,dt,action==Pose.Sleep ? 4.9 : 11+8*Startle,.88);
         }
     }
 }

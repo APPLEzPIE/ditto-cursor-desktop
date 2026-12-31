@@ -12,7 +12,7 @@ namespace DittoDesktop
         const int Lilac=0xd391f4;
         private readonly Volume volume = new Volume();
         internal bool Sticker=true;
-        private double tailSide, tailUp, earLag, plant;
+        private double tailSide, tailUp, earLag, plant, special;
         private bool dropping;
         private double gallop, strideFlex, stand, rise, prepare, swat, swatX, swatY;
         private int pawSide;
@@ -210,7 +210,7 @@ namespace DittoDesktop
             }
             Ball(Lilac,-.6,4.11+.22*ripple,7.08,7.65,4.54,5.21,4.6);
             // Head lobes ripple out of phase with the base. The contour is purposefully asymmetric.
-            double crown=20.1+Flop*.65+heave*.22-sink-1.45*tuckHead+1.24*alert;
+            double crown=20.1+special*1.6*Math.Sin(Time*11)+Flop*.65+heave*.22-sink-1.45*tuckHead+1.24*alert;
             double sway=.65*Turn+1.87*Walk*Math.Sin(Beat-.44)+(Sticker?.65*Math.Sin(Time*1.9):0);
             Ball(Lilac,sway*.4,14.1,0,13.55,10.85,9.8,7.5);
             Head(12);
@@ -264,6 +264,7 @@ namespace DittoDesktop
         {
             id=m.RenderForm;pose=m.Animation;p=m.Phase;dropping=m.Dropping;
             Time=m.Time;Beat=m.Beat;
+            special=pose==Pose.Idle ? m.Signature : 0;
             double strideWeight=1-m.FootPlant;
             Walk=Clamp(m.Walk)*strideWeight;
             Run=Clamp(m.Run)*strideWeight;
@@ -329,7 +330,7 @@ namespace DittoDesktop
             prone=m.CanGallop ? settle : 0;
             gallop=m.CanGallop && moving ? Run*(1-prone) : 0;
             plant=moving && !m.Down ? Clamp(m.Brake)*Walk : 0;
-            earLag=m.EarLag;
+            earLag=m.EarLag*m.Energy;
             tailSide=Math.Tanh(m.TailSide)*(1-Curl);
             tailUp=Math.Tanh(m.TailUp)*(1-Curl);
             strideFlex=0;
@@ -359,11 +360,11 @@ namespace DittoDesktop
             yawn=pose==Pose.Idle ? Clamp(m.Yawn) : 0;
             if (pose==Pose.Idle || pose==Pose.Left || pose==Pose.Right)
             {
-                jump+=14*m.Air;
+                jump+=14*m.Air+14.2*m.TapCarry;
                 squash+=m.Squish+.15*yawn;
                 roll+=.24*Math.Sin(yaw)*m.Air;
                 wink=Math.Max(wink,Math.Max(yawn,-m.Squish*2.3));
-                Lift=.9*m.Air;
+                Lift=.9*m.Air+.85*m.TapCarry;
                 double weight=id==8 ? 1.26 : fox ? .82 : 1;
                 double brace=m.Brake*weight;
                 pitch+=(.17-.11*gallop)*brace-.09*m.Gather;
@@ -373,7 +374,10 @@ namespace DittoDesktop
                 roll+=.09*m.Curiosity*m.LookX;
                 squash-=.075*m.Curiosity+.08*m.Prepare;
                 gaze+=.12*m.Gather;
-                gaze+=.34*m.LookY;
+                gaze+=.45*m.LookY;
+                jump+=4*m.Wake*m.Startle;
+                pitch+=.10*m.Curiosity;
+                headAngle+=.10*m.LookX;
             }
             prepare=moving ? m.Prepare : 0;
             swat=moving ? m.Swat : 0;
@@ -406,6 +410,17 @@ namespace DittoDesktop
                 gaze+=.105*swat;
                 Lift+=.15*prepare;
                 jump+=12*m.IdleHop;
+                switch(id)
+                {
+                    case 0: squash-=.30*special; roll+=.09*special*Math.Sin(Time*10); break;
+                    case 1: headAngle-=.22*special; break;
+                    case 3: headAngle+=.87*special; yaw+=.52*special; gaze-=.12*special; break;
+                    case 5: pitch+=.21*special; gaze+=.14*special*Math.Sin(Time*15); headAngle+=.33*special; break;
+                    case 6: jump+=5*special; squash+=.14*special; break;
+                    case 7: jump+=5*special; pitch+=.25*special; headAngle-=.38*special; break;
+                    case 8: yawn=Math.Max(yawn,.7*special); break;
+                    case 9: headAngle+=.30*special*Math.Sin(Time*4); break;
+                }
                 roll+=.41*m.IdleLean;
                 headAngle+=.45*m.IdleLean;
                 squash+=.25*m.IdleStretch;
@@ -483,7 +498,7 @@ namespace DittoDesktop
             }
             stretch=Math.Max(.4,1+squash);
             if(id==1||id==5||id==9) stretch=Math.Min(stretch,pose==Pose.Drag || m.Dropping ? 1.58 : (55-jump-bob)/(41.0+rise));
-            widen=Math.Min(1.33,1/Math.Sqrt(stretch));
+            widen=Math.Min(1.33,1/Math.Sqrt(stretch))+(id==6 ? .21*special : 0);
         }
 
         internal void Draw(Graphics g,Motion m,int size,bool effects)

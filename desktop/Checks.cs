@@ -49,11 +49,13 @@ namespace DittoDesktop
                     Check(!stored.HideInCapture,"pet is included in captures by default");
                     Check(!stored.AutoCheck,"no background network checks by default");
                     stored.FormIndex=10;
+                    stored.Damping=2; stored.IdleRate=0; stored.Activity=2; stored.PlayRate=0; stored.SleepMs=30000;
                     stored.AutoCheck=true;
                     stored.HideInCapture=true;
                     stored.Save(settings);
                     Options loaded=new Options();
                     loaded.Load(settings);
+                    Check(loaded.Damping==2 && loaded.IdleRate==0 && loaded.Activity==2 && loaded.PlayRate==0 && loaded.SleepMs==30000,"motion preferences survive restart");
                     Check(loaded.FormIndex==10,"shell form survives restart");
                     Check(loaded.AutoCheck,"automatic update preference survives restart");
                     Check(loaded.HideInCapture,"restart restores capture exclusion");
@@ -240,6 +242,27 @@ namespace DittoDesktop
                     }
                     Check(peak<=625,"click retains pursuit inertia "+interval);
                     Check(forward>=10 && forward<=23 && swat<.001 && reverse.Center.X<700,"brake and reverse without play "+interval);
+                }
+                foreach(int step in new[]{8,16,32})
+                {
+                    var resumeTap=new Motion(new Options{Speed=0,FollowDistance=36,FormIndex=4});
+                    var creep=new Motion(new Options{Speed=0,FollowDistance=36,FormIndex=4});
+                    int footSlide=0, stops=0;
+                    for(int t=-960;t<=6048;t+=step)
+                    {
+                        Point at=new Point(800+(t<0 ? t/2 : Math.Max(0,t-64)*350/1000),400);
+                        if(t==0 || t==64) resumeTap.Input(t==0 ? 1 : 2,0,at,t+960,1);
+                        if(t<=768)
+                        {
+                            int previous=resumeTap.Center.X;
+                            resumeTap.Tick(at,screen,1,t+960);
+                            if(t>128 && resumeTap.Walk<.05) footSlide+=Math.Abs(previous-resumeTap.Center.X);
+                        }
+                        creep.Tick(new Point(800+(t<0 ? t/2 : t*12/1000),400),screen,1,t+960);
+                        if(t>=2000 && creep.FootPlant>.95) stops+=step;
+                    }
+                    Check(footSlide<15,"resume running after a click "+step);
+                    Check(stops<450,"steady very slow pointer keeps taking steps "+step);
                 }
                 Motion jitter=new Motion(new Options {FollowDistance=36});
                 for(int t=0;t<800;t+=16) jitter.Tick(pt,screen,1.5,t);
@@ -837,12 +860,22 @@ namespace DittoDesktop
                 Check(Math.Abs(single.Tuck-.5)<.001,"classic 130 ms tuck");
                 for(int t=80;t<=700;t+=10) single.Tick(pt,screen,1,t);
                 Check(single.Animation==Pose.Idle && single.Tuck==0 && single.Squish==0,"classic upright finish");
+                foreach(int delay in new[]{8000,12500,30000,60000})
+                {
+                    var sleeperMotion=new Motion(new Options{SleepMs=delay});
+                    for(int t=0;t<delay;t+=50) sleeperMotion.Tick(pt,screen,1,t);
+                    Check(sleeperMotion.Animation!=Pose.Sleep,"awake before chosen delay "+delay);
+                    sleeperMotion.Tick(pt,screen,1,delay);
+                    Check(sleeperMotion.Animation==Pose.Sleep,"sleep on chosen delay "+delay);
+                    sleeperMotion.Tick(end,screen,1,delay+16);
+                    Check(sleeperMotion.Startle>.95,"quick movement wakes promptly "+delay);
+                }
                 Motion quiet=new Motion(new Options());
                 double first=0, second=0;
                 for(int t=0;t<12500;t+=16)
                 {
                     quiet.Tick(pt,screen,1,t);
-                    double energy=Math.Abs(quiet.IdleHop)+Math.Abs(quiet.IdleLean)+Math.Abs(quiet.IdleStretch);
+                    double energy=quiet.Signature+Math.Abs(quiet.IdleHop)+Math.Abs(quiet.IdleLean)+Math.Abs(quiet.IdleStretch);
                     if(t<4200 && energy>.001) throw new InvalidOperationException("premature gesture");
                     if(t<7000) first=Math.Max(first,energy);
                     else if(t<11000) second=Math.Max(second,energy);
@@ -924,9 +957,20 @@ namespace DittoDesktop
 #if TEST
                         using (Bitmap b = new Bitmap(panel.Width,panel.Height))
                         {
-                            panel.DrawToBitmap(b, panel.ClientRectangle);
-                            foreach (Control control in panel.Controls) control.DrawToBitmap(b, control.Bounds);
-                            b.Save(@"obj\panel.png",ImageFormat.Png);
+                            foreach(bool motionPage in new[]{false,true})
+                            {
+                                panel.ShowMotion(motionPage);
+                                panel.DrawToBitmap(b, panel.ClientRectangle);
+                                int choices=0;
+                                foreach(Control control in panel.Controls)
+                                {
+                                    if(!panel.OnCurrentPage(control)) continue;
+                                    if(control.Top>=230 && control.Top<490) choices++;
+                                    control.DrawToBitmap(b, control.Bounds);
+                                }
+                                Check(choices==(motionPage ? 16 : 21),"settings choices "+motionPage);
+                                b.Save(motionPage ? @"obj\motion-panel.png" : @"obj\panel.png",ImageFormat.Png);
+                            }
                         }
 #endif
                     }

@@ -9,7 +9,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("百变怪任务栏避让版")]
 [assembly: AssemblyProduct("Ditto Cursor Work Area")]
 [assembly: AssemblyDescription("会变身的桌面鼠标伙伴")]
-[assembly: AssemblyVersion("1.1.14.0")]
+[assembly: AssemblyVersion("1.1.15.0")]
 
 namespace DittoDesktop
 {
@@ -19,6 +19,7 @@ namespace DittoDesktop
         internal int FollowDistance = 25, DotSize = 9, Size = 36, Opacity = 100, Speed = 1, FormIndex;
         internal bool AutoCheck, Sound, Toys, HideInCapture, Effects = true, DoubleClick = true, Paused, HideCursor, ShowPin = true;
         internal int Style = 2;
+        internal int Damping=1, Activity=1, IdleRate=1, PlayRate=1, SleepMs=12500;
         internal bool Sculpted { get { return Style!=0; } }
         private static string FilePath
         {
@@ -38,6 +39,11 @@ namespace DittoDesktop
                     {
                         case "size": if (v == 26 || v == 36 || v == 48 || v == 64) Size = v; break;
                         case "opacity": if (v == 50 || v == 75 || v == 100) Opacity = v; break;
+                        case "damping": if(v>=0 && v<=2) Damping=v; break;
+                        case "activity": if(v>=0 && v<=2) Activity=v; break;
+                        case "idleRate": if(v>=0 && v<=2) IdleRate=v; break;
+                        case "playRate": if(v>=0 && v<=2) PlayRate=v; break;
+                        case "sleepMs": if(v==8000 || v==12500 || v==30000 || v==60000) SleepMs=v; break;
                         case "speed": if (v >= 0 && v < 3) Speed = v; break;
                         case "form": if (v >= 0 && v < Forms.Length) FormIndex = v; break;
                         case "hideInCapture": HideInCapture = v == 1; break;
@@ -63,6 +69,7 @@ namespace DittoDesktop
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file ?? FilePath));
                 File.WriteAllLines(file ?? FilePath, new[] {
+                    "damping="+Damping, "activity="+Activity, "idleRate="+IdleRate, "playRate="+PlayRate, "sleepMs="+SleepMs,
                     "autoCheck=" + (AutoCheck ? 1 : 0), "size=" + Size, "opacity=" + Opacity, "speed=" + Speed, "form=" + FormIndex,
                     "hideInCapture=" + (HideInCapture ? 1 : 0),
                     "effects=" + (Effects ? 1 : 0), "toys=" + (Toys ? 1 : 0),

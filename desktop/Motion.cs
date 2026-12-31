@@ -117,6 +117,7 @@ namespace DittoDesktop
                 {
                     lastTap = p; lastTapTime = now;
                     swatAt=-2000;
+                    tapPoint=p;
                     Play(Pose.Tap, now, 630);
                 }
             }
@@ -299,7 +300,9 @@ namespace DittoDesktop
             return near;
         }
         internal double Swat, Prepare, LookX, LookY, ReachX, ReachY;
-        private long wakeAt=-2000;
+        private long wakeAt=-2000, resumeAt=-2000, creepUntil=-1;
+        private Point tapPoint;
+        internal double TapCarry, Startle;
         internal double Wake;
         internal int PawSide;
         private double lookVX, lookVY;
@@ -332,11 +335,15 @@ namespace DittoDesktop
                 double radial=((double)(p.X-prev.X)*(prev.X-lastGoal.X)+(double)(p.Y-prev.Y)*(prev.Y-lastGoal.Y))
                     /Math.Max(1,Distance(prev,lastGoal)*Distance(p,prev));
                 bool paused=now-lastMove>=55;
-                if(paused && now-lastStride<500 && path.Count>=2 && Distance(p,prev)>=3*dpi)
+                if(paused && path.Count>=2 && !atStart && (now-lastMove<=180 || (now-lastStride<500 && Distance(p,prev)>=3*dpi)))
                 {
                     Point prior=path[path.Count-2];
                     double along=(double)(prev.X-prior.X)*(p.X-prev.X)+(double)(prev.Y-prior.Y)*(p.Y-prev.Y);
-                    if(along>.9*Distance(prev,prior)*Distance(p,prev)) paused=false;
+                    if(along>.9*Distance(prev,prior)*Distance(p,prev))
+                    {
+                        paused=false;
+                        if(Distance(p,prev)<=3*dpi) creepUntil=now+215;
+                    }
                 }
                 bool closing=Distance(Center,lastGoal)<=Math.Max(12,watchDistance*.55)*dpi;
                 bool turning=radial<.15 && radiusNow<=watchDistance+3;
@@ -391,7 +398,7 @@ namespace DittoDesktop
                         Distance(p,watchStart)>Math.Max(9,watchDistance*.39)*dpi)
                     {
                         swatAt=now;
-                        nextSwat=now+2400;
+                        nextSwat=now+(options.PlayRate==0 ? 4600 : options.PlayRate==1 ? 2400 : 1450);
                         touched=false;
                         PawSide=p.X>=watchSeat.X ? 1 : -1;
                         watchStart=p;
@@ -476,7 +483,9 @@ namespace DittoDesktop
                 double speed=1000*step/Math.Max(1,Math.Min(150,now-sampleTime));
                 double slow=action==Pose.Idle && !Down ? 1-Ease((speed-30)/32) : 0;
                 slow*=Ease(Math.Abs(p.X-latest.X)/(step*dpi));
-                tiptoe+=(slow-tiptoe)*(1-Math.Exp(-step/(slow>tiptoe ? 14 : 8)));
+                // Smooth the side offset over time as well as path length.
+                double blend=Math.Min(step/(slow>tiptoe ? 14 : 8),Math.Max(1,now-sampleTime)/145.0);
+                tiptoe+=(slow-tiptoe)*(1-Math.Exp(-blend));
                 sampleTime=now;
                 path.Add(p);
             }
@@ -628,13 +637,24 @@ namespace DittoDesktop
             }
             bool reset = !positioned || (!recovered && (now - lastTick > 350 || !area.Contains(Center)));
             // Keep the sleep anchor fixed, so a deliberate slow move still wakes us.
-            if(reset) wakeAt=-2000;
+            if(reset) { wakeAt=resumeAt=-2000; creepUntil=-1; Startle=0; }
+            if(action==Pose.Tap && !Rebound && !dropped && Distance(p,tapPoint)>6*dpi)
+            {
+                resumeAt=now;
+                // Match the height of the interrupted jump, then land on the next stride.
+                double flight=Clamp(((now-actionStart)/630.0-.13)/.60,0,1);
+                TapCarry=4*flight*(1-flight);
+                action=Pose.Idle;
+            }
+            else if(action!=Pose.Idle || Down || now-resumeAt>=175) TapCarry=0;
+            else TapCarry*=Math.Exp(-.015*Math.Max(0,now-lastTick));
             if(action==Pose.Sleep && p!=prev)
             {
                 if(!reset && Distance(p,prev)<=3*dpi) p=prev;
-                else { action=Pose.Idle; wakeAt=now; }
+                else { action=Pose.Idle; wakeAt=now; Startle=Ease((Distance(p,prev)/dpi-7)/30); }
             }
-            double wake=(now-wakeAt)*.001;
+            if(now-wakeAt<120) Startle=Math.Max(Startle,Ease((Distance(p,prev)/dpi-7)/30));
+            double wake=(now-wakeAt)*.001*(1+Startle);
             Wake=action==Pose.Idle && !Down ? Ease(wake/.28)*(1-Ease((wake-.28)/.36)) : 0;
             if(reset || Down || action!=Pose.Idle) returning=false;
             if(recovered)
@@ -695,7 +715,7 @@ namespace DittoDesktop
                 // Finish the last steps before the standing pose plants both feet.
                 if(p==prev) cruise*=1+.45*Ease((now-lastMove-32)/88.0);
                 freq=cruise+(fast-cruise)*catchUp;
-                damping=.89+.09*catchUp;
+                damping=.89+.09*catchUp+.07*(options.Damping-1)*(1-catchUp);
             }
             Chase(p,now,reset,gap,ref freq,ref damping);
             if(returning)
@@ -761,11 +781,11 @@ namespace DittoDesktop
                 prev = p;
             }
             if (action!=Pose.Spin) Tuck=0;
-            if (!Down && action == Pose.Idle && now - lastInput >= 12500) Play(Pose.Sleep, now, 0);
+            if (!Down && action == Pose.Idle && now - lastInput >= options.SleepMs) Play(Pose.Sleep, now, 0);
             // Hold the stance, not the feet's walking cycle. Nearby play and
             // sensor jitter must not start another sit/stand transition.
             if(reset || Down || action!=Pose.Idle) lastStride=-2000;
-            else if(!watching && (returning || (Center!=goal && Math.Abs(vx)+Math.Abs(vy)>14*dpi)))
+            else if(!watching && (returning || now<creepUntil || (Center!=goal && Math.Abs(vx)+Math.Abs(vy)>14*dpi)))
                 lastStride=now;
             stand=1-Ease((now-lastStride-480)/530.0);
             Pose previous=Animation;

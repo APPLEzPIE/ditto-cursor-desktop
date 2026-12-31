@@ -34,7 +34,7 @@ namespace DittoDesktop
             // The bulb has more inertia than the torso. Its individual folds
             // converge at the crown and overlap like the layers of an onion.
             double bx = -1.85 * Turn + Walk * .7 * Math.Sin(Beat - .6);
-            double by = 18.4 + load + .8 * Flop + .3 * Math.Sin(Time * 2.35);
+            double by = 18.4+special*(1.6+1.4*Math.Sin(Time*5)) + load + .8 * Flop + .3 * Math.Sin(Time * 2.35);
             double bz = -6.1 - .95 * Run;
             Ball(0x67BA54, bx, by, bz, 11.6, 9.3, 9.3, 1.6);
             for (int s = -1; s <= 1; s += 2)
@@ -123,7 +123,7 @@ namespace DittoDesktop
                 midZ, 1.93, 1.55);
             Limb(skin, bend, midY + 1.6, midZ, 1.93,
                 tailX, tailY, tailZ, 1.19, 1.5);
-            double fire = .58 * Math.Sin(Time * 13.4) + .36 * Math.Cos(Time * 19.3);
+            double fire = Run*.8*Math.Sin(Beat*2)+.58 * Math.Sin(Time * 13.4) + .36 * Math.Cos(Time * 19.3);
             double fx = tailX + .5 * Math.Cos(Time * 9.4);
             // Keep the flame rising vertically when the tail comes to rest.
             LevelJoint(tailX,tailY,tailZ);
@@ -277,6 +277,9 @@ namespace DittoDesktop
             double front = 2.31 + 2.22 * Run + 2.03 * Curl;
             h+=gallop*(1.4+.65*strideFlex);
             front-=4*gallop;
+            double tuck=Clamp(special);
+            h-=5.5*tuck;
+            front-=1.9*tuck;
             Head(17.5+(h-17.5)*(prone+gallop),1.75+(front-1.75)*(prone+gallop));
             Ball(water, rock, h, front, 10.56, 9.07, 9.92, 1.3);
             Ball(water, rock, h - 2.18, front + .73, 10.62, 6.95, 9.54, 1.6);
