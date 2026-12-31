@@ -34,14 +34,14 @@ namespace DittoDesktop
             double step=drive*Math.Sin(phase)*(id==4 ? 4.7 : 5.6);
             double span=(rear ? -1 : 1)*(8.3+1.4*strideFlex);
             if(!rear) step+=(2.6-step)*plant;
-            double height=pad+drive*lift*lift*3.6*(rear ? 1 : 1-plant);
-            double reach=span+step+(rear ? -1 : 3)*prone;
-            double angle=1.15*gallop+1.34*prone;
+            double height=pad+(rear ? .15 : 1.55)*prone+drive*lift*lift*3.6*(rear ? 1 : 1-plant);
+            double reach=span+step+(rear ? -1.6 : 5.2)*prone;
+            double angle=1.15*gallop+1.54*prone;
             double c=Math.Cos(angle),s=Math.Sin(angle);
-            double h=height-15+(1.5+.7*strideFlex)*gallop+(id==1 ? 4 : 2.8)*prone;
+            double h=height-15+(1.5+.7*strideFlex)*gallop+5.6*prone;
             // Interpolate above the floor, not along an arc through the belly.
             double forward=rear ? blend : Ease(blend);
-            x+=(side*(rear ? 5.8 : 5.1)-x)*blend;
+            x+=(side*(rear ? 5.8 : 5.1+1.6*prone)-x)*blend;
             h=(y-15)*(1-forward)+h*forward;
             reach=z*(1-blend)+reach*blend;
             y=15+h*c+reach*s;
@@ -51,7 +51,7 @@ namespace DittoDesktop
         // Counter the body pitch around the joint so toes stay level and the flame rises.
         private void LevelJoint(double x,double y,double z)
         {
-            double angle=1.15*gallop+1.34*prone;
+            double angle=1.15*gallop+1.54*prone;
             if(angle==0) return;
             Vec pivot=Project(x,y,z);
             oy=baseY*Math.Cos(angle)-baseZ*Math.Sin(angle);
@@ -64,8 +64,8 @@ namespace DittoDesktop
             const int sun = 0xFFDA42, cocoa = 0xA55832, ink = 0x452E39, ruby = 0xFF4E52;
             double wag = (1-Curl)*(1-Walk)*2.65+4.9*tailSide+.85*Walk*Math.Sin(Beat-.32);
             double rootWag=.84*Math.Sin(Time*2.7)*(1-Curl)+Walk*Math.Sin(Beat)-Turn;
-            double drop = Flop * 1.9 - 3 * Run - 5 * Curl-11*prone;
-            double sweep = -11 - 5.3*Walk*(1-gallop) - 3 * Run + 5*gallop - Spring * 1.2;
+            double drop = Flop * 1.9 - 3 * Run - 5 * Curl-16*prone;
+            double sweep = -11 + 15*prone - 5.3*Walk*(1-gallop) - 3 * Run + 5*gallop - Spring * 1.2;
 
             // The brown root, thin elbow and broad lightning blade lag at different rates.
             drop-=gallop*(19.5+1.6*SpineExtension(.55));
@@ -136,7 +136,7 @@ namespace DittoDesktop
             for (int s = -1; s <= 1; s += 2)
             {
                 double bend = special*3*Math.Sin(Time*14+s*1.7)+s*earLag*2.3 + Flop * 1.85 + .43 * Math.Sin(2.3 * Time + s) - Run * 1.3 - Curl * 5;
-                bend+=1.2*twitch*s;
+                bend+=1.2*twitch*s+2.4*prone;
                 double tx = s * (13.5 - bend * .52 - 1.3 * Lift) - Turn * 2.3;
                 double ty = 36 + bend + s * Turn * 1.1 - (s<0 ? 2 : -2)*prone;
                 double tz = -1 - Run * 6.7 - 2.8*gallop + s * Flop * 1.4 + .8 * Math.Sin(Time * 2 + s);
@@ -266,15 +266,15 @@ namespace DittoDesktop
                 AStep(s,out step,out lift);
                 double footY = 1.85 - rise + (3.5 + 1.8 * Run) * lift + Lift * (2.3 - s);
                 double footZ = 2.65 + step * (4.1 + 2 * Run) + Lift * 3.2;
-                footY+=(1.6-s*1.95)*sideRest;
-                footZ-=2.8*sideRest;
-                double footX = s * (6.9 + Lift * 2.2 - .46 * step + 1.25*sideRest);
+                footY+=(.85-s*1.7)*sideRest;
+                footZ-=.7*sideRest;
+                double footX = s * (6.9 + Lift * 2.2 - .46 * step - .35*sideRest)+2*sideRest;
                 Limb(pink, s * 5.9, 6.8, 1.6, 2.65,
                     footX, footY + .37, footZ, 1.46, 1.15);
                 Ball(pink, footX, footY, footZ, 3.55, 1.85, 4.34, 1.3);
                 double sway = .53 * Math.Sin(Time * 3.1 + s) - step * 2.5;
                 double px=s*(12.3+Lift*3.8-Curl*4.4-2*sideRest);
-                double py=10.63+sway+Lift*10.2+Curl-7.3*sideRest-s*1.6*sideRest;
+                double py=10.63+sway+Lift*10.2+Curl+1.8*sideRest-s*3.2*sideRest;
                 double pz=7.84-step*3.7+Curl*2.9+1.6*sideRest;
                 if(s==pawSide) Reach(ref px,ref py,ref pz,13);
                 Limb(pink, s * 11.65, 14 + sway * .35, 5.9, 2.43, px,py,pz,1.7,.59);

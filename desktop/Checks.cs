@@ -461,6 +461,17 @@ namespace DittoDesktop
                     {
                         var lying=new Motion(new Options{FormIndex=species});
                         lying.Yaw=lying.HeadYaw=-.47;
+                        foreach(double curl in new[]{.25,.5,.75})
+                        {
+                            lying.Curl=curl;
+                            canvas.Clear(Color.Transparent);
+                            sleeper.Draw(canvas,lying,72,false);
+                            int bottom=0;
+                            for(int y=127;y>=0 && bottom==0;y--)
+                                for(int x=0;x<128;x++)
+                                    if(sheet.GetPixel(x,y).A>=175) { bottom=y; break; }
+                            Check(bottom>=92 && bottom<=101,"ground contact at curl "+curl+", form "+species);
+                        }
                         lying.Curl=1;
                         canvas.Clear(Color.Transparent);
                         sleeper.Draw(canvas,lying,72,false);
@@ -479,8 +490,9 @@ namespace DittoDesktop
                         Check(rightFoot-leftFoot>=30 && leftFoot<56 && rightFoot>72,
                             "broad support under sleeping body, form "+species);
                         if(species==8)
-                            Check(count>8 && Math.Abs(sumX/count-63.5)<2 && Math.Abs(sumXY/count-sumX*sumY/(count*count))<2,
-                                "sleeping bear keeps the face centered and level");
+                            Check(count>8 && sumX/count>39 && sumX/count<52 && sumY/count<61 &&
+                                Math.Abs(sumXY/count-sumX*sumY/(count*count))<2,
+                                "reclining bear keeps the face visible and level above the left shoulder");
                         else
                         {
                             bool round=species==6 || species==7;

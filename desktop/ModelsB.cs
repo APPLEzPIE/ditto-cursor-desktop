@@ -109,17 +109,17 @@ namespace DittoDesktop
             double tailZ = -6.65 - 8.4 * Run + Curl * 7.25 - Turn * 2.95;
             tailY-=10*prone+gallop*(13+1.6*SpineExtension(.54));
             tailZ+=2*gallop;
-            tailZ-=6.4*prone;
+            tailZ-=3*prone;
             // Let the tail clear the back in profile at walking speed.
             tailZ-=10.8*Walk*(1-gallop);
             double midY = 5.4 + .4 * bob - 1.15 * Flop-4.7*gallop;
-            double midZ=tailZ-2+5*gallop+3*Walk*(1-gallop);
+            double midZ=tailZ-2+5*gallop+8*prone+3*Walk*(1-gallop);
             double bend=11.8+.34*sweep-3.2*Run-1.4*Curl;
             tailY+=5.6*tailUp*Math.Cos(1.15*gallop);
             tailZ-=5.6*tailUp*Math.Sin(1.15*gallop)+2*tailSide;
             midY+=.95*Walk*Math.Sin(Beat+.64);
-            Limb(skin, .2, chest - 2.85, -3.2, 4.6, 5.85, midY, -9.1, 2.7, 1.8);
-            Limb(skin, 5.85, midY, -9.1, 2.7, bend, midY + 1.6,
+            Limb(skin, .2, chest - 2.85, -3.2, 4.6, 5.85, midY, -9.1+10*prone, 2.7, 1.8);
+            Limb(skin, 5.85, midY, -9.1+10*prone, 2.7, bend, midY + 1.6,
                 midZ, 1.93, 1.55);
             Limb(skin, bend, midY + 1.6, midZ, 1.93,
                 tailX, tailY, tailZ, 1.19, 1.5);
@@ -209,12 +209,12 @@ namespace DittoDesktop
             double tx = 13.45 - Run * 3.95 + .55 * sway;
             double ty = 8.37 + sway - Curl * 2.44;
             double tz = -5.64 - Run * 8.4;
-            ty-=10*gallop;
-            tz+=7*gallop;
+            ty-=10*gallop+7*prone;
+            tz+=7*gallop+9*prone;
             tx+=4.5*tailSide+2.9*(1-Curl)*(1-Walk);
             ty+=4.3*tailUp*Math.Cos(1.15*gallop);
             tz-=4.3*tailUp*Math.Sin(1.15*gallop)+1.6*tailSide+9.4*Walk*(1-gallop);
-            ty=Math.Max(ty,4.6-10*gallop);
+            ty=Math.Max(ty,4.6-10*gallop-6*prone);
             Limb(water, 1.9, chest - 5.15, -4.55, 2.27, tx - 1.5, ty - .23, tz, 3.32, 1.3);
             Ball(water, tx, ty, tz, 4.84, 4.64, 3.92);
             for (int sign = -1; sign <= 1; sign += 2)

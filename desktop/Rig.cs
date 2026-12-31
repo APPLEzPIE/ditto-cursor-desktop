@@ -41,7 +41,7 @@ namespace DittoDesktop
             double b=-x*Math.Sin(yaw)+u*Math.Cos(yaw);
             double h=v*Math.Cos(.20)-b*Math.Sin(.20);
             double d=v*Math.Sin(.20)+b*Math.Cos(.20);
-            return new Vec(a*Math.Cos(roll)+h*Math.Sin(roll),-h*Math.Cos(roll)+a*Math.Sin(roll),d);
+            return new Vec(a*Math.Cos(roll)+h*Math.Sin(roll),(-h*Math.Cos(roll)+a*Math.Sin(roll))*(1-.28*sideRest),d);
         }
         private void Body(){ox=baseX;oy=baseY;oz=baseZ;origin=root;}
         private void Head(double pivotY,double pivotZ=0)
@@ -49,8 +49,8 @@ namespace DittoDesktop
             double lie=prone+supine+gallop;
             double a=headAngle*(1-lie), c=Math.Cos(a),s=Math.Sin(a);
             double look=gaze-.36*(pose==Pose.Spin ? pitch-2*PI*p : pitch);
-            // The bear reclines symmetrically, with the chin tucked toward the chest.
-            look+=(.06*prone-pitch-look)*prone+(.80-look)*supine;
+            // Recline the whole bear and keep the chin aligned with the chest.
+            look+=(.06*prone-pitch-look)*prone+(.37-look)*supine;
             look+=(-pitch-.04+.06*Math.Cos(Beat)-look)*gallop;
             ox=baseX*c-baseZ*s;
             Vec front=baseX*s+baseZ*c;
@@ -58,16 +58,17 @@ namespace DittoDesktop
             oz=front*Math.Cos(look)-baseY*Math.Sin(look);
             if(prone>0)
             {
-                double turn=.62*prone;
+                double turn=.78*prone;
                 Vec right=ox;
                 ox=right*Math.Cos(turn)-oz*Math.Sin(turn);
                 oz=right*Math.Sin(turn)+oz*Math.Cos(turn);
-                double tilt=-.12*prone;
+                double tilt=-.17*prone;
                 right=ox;
                 ox=right*Math.Cos(tilt)+oy*Math.Sin(tilt);
                 oy=oy*Math.Cos(tilt)-right*Math.Sin(tilt);
             }
             origin=root+(baseY-oy)*pivotY+(baseZ-oz)*pivotZ;
+            if(prone>0) origin+=new Vec(0,-prone*(id==1 ? 3.4 : 5.4),0);
         }
         private Vec Project(double x,double y,double z) {return origin+ox*x+oy*y+oz*z;}
         // Offset the end of an attached limb in screen space as the body turns.
@@ -240,15 +241,15 @@ namespace DittoDesktop
             hasFace=false;shrink=scale;
             double save=yaw;
             yaw+=rotation;
-            baseX=Rotate(widen*scale*(1+.09*supine),0,0);
+            baseX=Rotate(widen*scale*(1+.09*supine-.08*sideRest),0,0);
             baseY=Rotate(0,stretch*scale,0);
-            baseZ=Rotate(0,0,Math.Sqrt(widen)*scale*(1-.17*supine));
+            baseZ=Rotate(0,0,Math.Sqrt(widen)*scale*(1-.19*supine-.12*prone));
             // Place feet on the ground while standing and rotate through the centre during a roll.
             double anchor=14.6-dy-jump-bob-15*stretch*scale;
             if(pose==Pose.Drag || dropping) anchor+=15*(stretch-1)*(dropping ? 1-Ease(p/.24) : 1);
-            anchor+=prone*(id==1 ? 4 : 2.8)+supine*4.25-sideRest*.4;
+            anchor+=prone*5.6+supine*4.1+sideRest*4.2;
             // As the legs fold, transfer weight onto the forearms before the chin lands.
-            anchor+=gallop*(1.5+.7*strideFlex)+3.5*prone*(1-prone)+5*sideRest*(1-sideRest);
+            anchor+=gallop*(1.5+.7*strideFlex)-4*prone*(1-prone)-6*supine*(1-supine)-2*sideRest*(1-sideRest);
             root=new Vec(dx,anchor,0)-baseY*(15-rise);
             Body();
             if(id==0) Ditto();
@@ -350,10 +351,10 @@ namespace DittoDesktop
             if(lie+sideRest>0)
             {
                 squash+=(.01+.018*breath-squash)*lie;
-                squash+=(-.27+.032*breath-squash)*sideRest;
-                yaw+=(prone*(-1.05-yaw)+supine*(-yaw)+sideRest*(-.39-yaw));
-                pitch+=prone*(1.34-pitch)+supine*(-1.53-pitch)+sideRest*(-.08-pitch);
-                roll+=lie*(0-roll)+sideRest*((id==6 ? -.32 : -.23)-roll);
+                squash+=(-.02+.018*breath-squash)*sideRest;
+                yaw+=(prone*(-1.15-yaw)+supine*(1.04-yaw)+sideRest*(-.15-yaw));
+                pitch+=prone*(1.54-pitch)+supine*(-1.57-pitch)+sideRest*(-.14-pitch);
+                roll+=lie*(0-roll)+sideRest*((id==6 ? -1.0 : -.92)-roll);
                 headAngle*=1-sideRest;
                 gaze-=sideRest*.11;
             }
