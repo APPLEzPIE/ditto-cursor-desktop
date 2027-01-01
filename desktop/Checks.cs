@@ -490,9 +490,8 @@ namespace DittoDesktop
                         Check(rightFoot-leftFoot>=30 && leftFoot<56 && rightFoot>72,
                             "broad support under sleeping body, form "+species);
                         if(species==8)
-                            Check(count>8 && sumX/count>39 && sumX/count<52 && sumY/count<61 &&
-                                Math.Abs(sumXY/count-sumX*sumY/(count*count))<2,
-                                "reclining bear keeps the face visible and level above the left shoulder");
+                            Check(count>8 && Math.Abs(sumX/count-63.5)<2 && Math.Abs(sumXY/count-sumX*sumY/(count*count))<2,
+                                "sleeping bear keeps the face centered and level");
                         else
                         {
                             bool round=species==6 || species==7;

@@ -164,7 +164,7 @@ namespace DittoDesktop
             double breath = slow * .34 - sag;
             breath+=.60*supine*Math.Sin(Time*1.92);
             Ball(blue, shift, 12.42 + sag * .69, -.85, 14.7, 12.12 + .26 * sag, 11.8, 2.7);
-            Ball(cream, shift, 13.2 + breath-4.9*supine, 5.45 + .42 * breath-.6*supine, 11.55, 9.65+1.1*supine, 7.33, 1.5);
+            Ball(cream, shift, 13.2 + breath-5.3*supine, 5.45 + .42 * breath-.6*supine, 11.55, 9.65+3.9*supine, 7.33, 1.5);
 
             for (int s = -1; s <= 1; s += 2)
             {
@@ -174,7 +174,7 @@ namespace DittoDesktop
                 double fy = 4.65 - rise - stand + lift * (3.55 + Run * 1.85) + Lift * 1.65;
                 double fz = 8.2 - stand * 6.7 + kick * (4.85 + Run * 2.1);
                 fy-=6*supine;
-                fz-=13.2*supine;
+                fz-=12.8*supine;
                 Limb(blue, s * 8.4 + shift, 7.4, 1.6, 5, fx, fy+3*supine, fz - 1.5, 4.3, 1.35);
                 // Rotate the whole foot, including its pad and claws, around the ankle.
                 double angle = stand * (PI * .5 - .32 * lift)+1.27*supine;
@@ -199,9 +199,9 @@ namespace DittoDesktop
                 double my = shoulder + 2.64 - stand * 7.8 + slow * .71 + Lift * 5.14 - Curl * 5.77 -
                     swing * 2.15 + s * Flop * .86;
                 double mz = 1.15 + 2.22 * Lift + 8.4 * Curl - (5.6 + 2 * Run) * swing;
-                mx+=s*2.5*supine;
-                my+=(s<0 ? 5 : -7)*supine;
-                mz+=(-14+.45*breath)*supine;
+                mx+=s*5.2*supine;
+                my-=1.8*supine;
+                mz+=(-15+.45*breath)*supine;
                 if(s>0)
                 {
                     mx+=(5+1.8*Math.Sin(Time*9)-mx)*Clamp(special);
@@ -211,14 +211,14 @@ namespace DittoDesktop
                 if(s==pawSide) Reach(ref mx,ref my,ref mz,10);
                 Limb(blue, shift + s * 10.85, shoulder - 3, -.15, 4.64, mx, my, mz, 3.88, 1.57);
                 for (int j = -1; j <= 1; j++)
-                    Limb(bone, mx + s * (1.2 + 1.65 * j), my + (2.62 - j) * (1 - 2 * stand - 2*supine), mz + .2, .78,
-                        mx + s * (1.87 + 2.01 * j), my + (4.12 - 1.3 * j) * (1 - 2 * stand - 2*supine), mz + .77, .24, .3);
+                    Limb(bone, mx + s * (1.2 + 1.65 * j), my + (2.62 - j) * (1 - 2 * stand), mz + .2, .78,
+                        mx + s * (1.87 + 2.01 * j), my + (4.12 - 1.3 * j) * (1 - 2 * stand), mz + .77, .24, .3);
             }
 
             double headY = 24.5 + .52 * sag + .3 * slow - Curl * 1.3;
             double headZ = 1.56 + Curl * 1.68 - Run * .61;
-            headY+=5*supine;
-            headZ-=3.2*supine;
+            headY+=4.25*supine;
+            headZ+=2.85*supine;
             Head(headY-3, headZ);
             Ball(blue, 0, headY, headZ, 10.61, 9.57, 9.15, 2.68);
             Ball(cream, 0, headY - .91, headZ + 5.93, 8.33, 4.67, 4.26, 1.67);
